@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Data\MappedIpospaysFeedTransaction;
 use App\Data\MappedIpospaysFeedUnsupportedEvent;
+use App\Data\MappedIpospaysFeedUpdate;
 use App\Enums\NormalizedTransactionType;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -17,7 +18,7 @@ class DejavooFeedV1PayloadMapper
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function map(array $payload): MappedIpospaysFeedTransaction|MappedIpospaysFeedUnsupportedEvent
+    public function map(array $payload): MappedIpospaysFeedTransaction|MappedIpospaysFeedUpdate|MappedIpospaysFeedUnsupportedEvent
     {
         $eventId = $this->requiredString($payload, 'id', 191);
         $eventType = $this->optionalString($payload, 'eventType', 64);
@@ -56,6 +57,32 @@ class DejavooFeedV1PayloadMapper
 
         if (! is_array($payload['data'] ?? null)) {
             throw new InvalidArgumentException('The iPOSpays FEED data field must be an object.');
+        }
+
+        if ($requestType === 'U') {
+            $datePresent = $this->optionalString($data, 'txDate', 10) !== null;
+            $timePresent = $this->optionalString($data, 'txTime', 8) !== null;
+            if ($datePresent !== $timePresent) {
+                throw new InvalidArgumentException('data.txDate and data.txTime must be supplied together.');
+            }
+
+            return new MappedIpospaysFeedUpdate(
+                providerEventId: $eventId,
+                providerTransactionId: $this->requiredString($data, 'transactionId', 191),
+                tpn: $this->optionalString($data, 'tpn', 64),
+                termId: $this->optionalString($data, 'termId', 64),
+                subEventType: $subEventType,
+                transactionType: $transactionType,
+                businessAmount: isset($data['amount'])
+                    ? $this->decimal($data['amount'], 'data.amount') : null,
+                baseAmount: isset($data['baseAmount'])
+                    ? $this->decimal($data['baseAmount'], 'data.baseAmount', true) : null,
+                occurredAt: $datePresent ? $this->occurredAt($data) : null,
+            );
+        }
+
+        if ($requestType !== 'N') {
+            throw new InvalidArgumentException('requestType must be N or U for a supported Transaction event.');
         }
 
         return new MappedIpospaysFeedTransaction(

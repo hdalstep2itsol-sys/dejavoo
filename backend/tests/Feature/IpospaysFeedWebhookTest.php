@@ -872,6 +872,176 @@ class IpospaysFeedWebhookTest extends TestCase
         );
     }
 
+    public function test_update_without_transaction_time_correlates_without_changing_financial_or_load_data(): void
+    {
+        [$location] = $this->operationalTerminal([
+            'tpn' => 'observed-tpn',
+            'term_id' => 'observed-terminal-id',
+        ]);
+        $load = $this->activeLoad($location);
+        $first = $this->confirmedProviderPayload();
+        $update = $first;
+        $update['id'] = 'observed-update-event-id';
+        $update['requestType'] = 'U';
+        unset($update['data']['txDate'], $update['data']['txTime'], $update['data']['amount']);
+        $update['data']['baseAmount'] = 19.5;
+        $update['data']['approvalCode'] = 'sanitized-receipt-update';
+
+        $this->postSigned($first)->assertOk()->assertJsonPath('code', 'processed');
+        $original = NormalizedTransaction::query()->sole()->getAttributes();
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+
+        $this->assertDatabaseCount('normalized_transactions', 1);
+        $this->assertSame($original, NormalizedTransaction::query()->sole()->getAttributes());
+        $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+        $this->assertDatabaseHas('ipospays_feed_events', [
+            'provider_event_id' => 'observed-update-event-id',
+            'provider_transaction_id' => 'observed-transaction-id',
+            'request_type' => 'U',
+            'status' => IpospaysFeedEventStatus::Duplicate->value,
+            'delivery_count' => 2,
+        ]);
+
+        $update['id'] = 'another-update-event-id';
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->assertDatabaseCount('ipospays_feed_events', 3);
+        $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+    }
+
+    public function test_basic_auth_update_without_transaction_time_is_acknowledged(): void
+    {
+        [$location] = $this->operationalTerminal([
+            'tpn' => 'observed-tpn',
+            'term_id' => 'observed-terminal-id',
+        ]);
+        $load = $this->activeLoad($location);
+        $this->configureBasicAuth(mappingFinalized: true);
+        $first = $this->confirmedProviderPayload();
+        unset($first['signature']);
+        $update = $first;
+        $update['id'] = 'basic-update-event-id';
+        $update['requestType'] = 'U';
+        unset($update['data']['txDate'], $update['data']['txTime']);
+        $authorization = $this->basicAuthorization('dejavoo_feed', 'basic-test-password');
+
+        $this->postRaw(json_encode($first, JSON_THROW_ON_ERROR), $authorization)
+            ->assertOk()->assertJsonPath('code', 'processed');
+        $this->postRaw(json_encode($update, JSON_THROW_ON_ERROR), $authorization)
+            ->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->assertDatabaseCount('normalized_transactions', 1);
+        $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+    }
+
+    public function test_update_with_only_one_transaction_time_field_is_invalid(): void
+    {
+        $this->configureBasicAuth(mappingFinalized: true);
+        $update = $this->confirmedProviderPayload();
+        $update['requestType'] = 'U';
+        unset($update['data']['txDate'], $update['signature']);
+
+        $this->postRaw(
+            json_encode($update, JSON_THROW_ON_ERROR),
+            $this->basicAuthorization('dejavoo_feed', 'basic-test-password'),
+        )->assertStatus(422)->assertJsonPath('code', 'payload_invalid');
+
+        $this->assertDatabaseCount('ipospays_feed_events', 0);
+        $this->assertDatabaseCount('normalized_transactions', 0);
+    }
+
+    public function test_update_before_original_is_retryable_but_creates_no_transaction(): void
+    {
+        [$location] = $this->operationalTerminal([
+            'tpn' => 'observed-tpn',
+            'term_id' => 'observed-terminal-id',
+        ]);
+        $load = $this->activeLoad($location);
+        $first = $this->confirmedProviderPayload();
+        $update = $first;
+        $update['id'] = 'early-update-event-id';
+        $update['requestType'] = 'U';
+        unset($update['data']['txDate'], $update['data']['txTime']);
+
+        $this->postSigned($update)->assertServiceUnavailable()
+            ->assertJsonPath('code', 'temporary_processing_failure');
+        $this->assertDatabaseHas('ipospays_feed_events', [
+            'provider_event_id' => 'early-update-event-id',
+            'error_code' => 'update_original_missing',
+        ]);
+        $this->assertDatabaseCount('normalized_transactions', 0);
+        $this->assertSame('0.00000000', $load->refresh()->operationalUnits());
+
+        $this->postSigned($first)->assertOk()->assertJsonPath('code', 'processed');
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->assertDatabaseCount('normalized_transactions', 1);
+        $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+    }
+
+    public function test_new_transaction_missing_date_is_rejected_without_creating_units(): void
+    {
+        [$location] = $this->operationalTerminal([
+            'tpn' => 'observed-tpn',
+            'term_id' => 'observed-terminal-id',
+        ]);
+        $load = $this->activeLoad($location);
+        $payload = $this->confirmedProviderPayload();
+        unset($payload['data']['txDate']);
+
+        $this->postSigned($payload)->assertStatus(422)->assertJsonPath('code', 'payload_invalid');
+        $this->assertDatabaseCount('normalized_transactions', 0);
+        $this->assertSame('0.00000000', $load->refresh()->operationalUnits());
+    }
+
+    public function test_update_with_conflicting_immutable_fields_is_rejected(): void
+    {
+        [$location] = $this->operationalTerminal([
+            'tpn' => 'observed-tpn',
+            'term_id' => 'observed-terminal-id',
+        ]);
+        $load = $this->activeLoad($location);
+        $first = $this->confirmedProviderPayload();
+        $this->postSigned($first)->assertOk();
+
+        foreach ([
+            'amount' => ['data' => ['amount' => 25.0]],
+            'terminal' => ['data' => ['tpn' => 'different-tpn']],
+            'time' => ['data' => ['txTime' => '12:34:57']],
+            'type' => ['subEventType' => 'REFUND'],
+        ] as $case => $changes) {
+            $update = $first;
+            $update['id'] = 'conflicting-update-'.$case;
+            $update['requestType'] = 'U';
+            foreach ($changes as $key => $value) {
+                $update[$key] = is_array($value) ? array_replace($update[$key], $value) : $value;
+            }
+            $this->postSigned($update)->assertStatus(422)->assertJsonPath('code', 'conflict');
+        }
+
+        $this->assertDatabaseCount('normalized_transactions', 1);
+        $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+    }
+
+    public function test_same_update_event_id_with_different_provider_transaction_id_conflicts(): void
+    {
+        [$location] = $this->operationalTerminal([
+            'tpn' => 'observed-tpn',
+            'term_id' => 'observed-terminal-id',
+        ]);
+        $load = $this->activeLoad($location);
+        $first = $this->confirmedProviderPayload();
+        $this->postSigned($first)->assertOk();
+        $update = $first;
+        $update['id'] = 'shared-update-event-id';
+        $update['requestType'] = 'U';
+        unset($update['data']['txDate'], $update['data']['txTime']);
+        $this->postSigned($update)->assertOk();
+
+        $update['data']['transactionId'] = 'different-transaction-id';
+        $this->postSigned($update)->assertStatus(422)->assertJsonPath('code', 'conflict');
+        $this->assertDatabaseCount('normalized_transactions', 1);
+        $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+    }
+
     public function test_settlement_event_is_acknowledged_without_normalization(): void
     {
         $payload = $this->confirmedProviderPayload();

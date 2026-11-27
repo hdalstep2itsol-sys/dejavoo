@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Data\IpospaysFeedProcessingResult;
 use App\Data\MappedIpospaysFeedTransaction;
 use App\Data\MappedIpospaysFeedUnsupportedEvent;
+use App\Data\MappedIpospaysFeedUpdate;
 use App\Enums\IpospaysFeedEventStatus;
 use App\Exceptions\IpospaysTerminalResolutionException;
 use App\Exceptions\NormalizedTransactionException;
@@ -180,11 +181,72 @@ class IpospaysFeedProcessor
         }, 3);
     }
 
+    public function processUpdate(MappedIpospaysFeedUpdate $data): IpospaysFeedProcessingResult
+    {
+        return DB::transaction(function () use ($data): IpospaysFeedProcessingResult {
+            [$event, $created] = $this->receiveEvent($data);
+
+            if (! $created && ! hash_equals($event->payload_fingerprint, $data->payloadFingerprint())) {
+                return $this->conflict($event, 'event_payload_conflict');
+            }
+
+            if (! $created && $event->status === IpospaysFeedEventStatus::Conflict) {
+                return new IpospaysFeedProcessingResult(IpospaysFeedEventStatus::Conflict, $event);
+            }
+
+            if (! $created && $event->status === IpospaysFeedEventStatus::Duplicate
+                && $event->normalized_transaction_id !== null) {
+                $this->log('duplicate_update_event', $event);
+
+                return new IpospaysFeedProcessingResult(
+                    IpospaysFeedEventStatus::Duplicate,
+                    $event,
+                    $event->normalizedTransaction,
+                );
+            }
+
+            $transaction = NormalizedTransaction::query()
+                ->where('source', self::SOURCE)
+                ->where('external_transaction_id', $data->providerTransactionId)
+                ->first();
+
+            if (! $transaction) {
+                $event->update([
+                    'status' => IpospaysFeedEventStatus::Failed,
+                    'error_code' => 'update_original_missing',
+                ]);
+                $this->log('update_original_missing', $event);
+
+                return new IpospaysFeedProcessingResult(IpospaysFeedEventStatus::Failed, $event->refresh());
+            }
+
+            if (! $this->sameUpdateTransaction($transaction, $data)) {
+                return $this->conflict($event, 'update_transaction_conflict');
+            }
+
+            $event->update([
+                'status' => IpospaysFeedEventStatus::Duplicate,
+                'error_code' => null,
+                'dejavoo_terminal_id' => $transaction->dejavoo_terminal_id,
+                'location_id' => $transaction->location_id,
+                'normalized_transaction_id' => $transaction->id,
+                'processed_at' => now(),
+            ]);
+            $this->log('update_correlated', $event);
+
+            return new IpospaysFeedProcessingResult(
+                IpospaysFeedEventStatus::Duplicate,
+                $event->refresh(),
+                $transaction,
+            );
+        }, 3);
+    }
+
     /**
      * @return array{IpospaysFeedEvent, bool}
      */
     private function receiveEvent(
-        MappedIpospaysFeedTransaction|MappedIpospaysFeedUnsupportedEvent $data,
+        MappedIpospaysFeedTransaction|MappedIpospaysFeedUpdate|MappedIpospaysFeedUnsupportedEvent $data,
     ): array {
         $now = now();
         $inserted = DB::table('ipospays_feed_events')->insertOrIgnore([
@@ -254,6 +316,29 @@ class IpospaysFeedProcessor
             && $transaction->occurred_at->equalTo($data->occurredAt);
     }
 
+    private function sameUpdateTransaction(
+        NormalizedTransaction $transaction,
+        MappedIpospaysFeedUpdate $data,
+    ): bool {
+        if ($transaction->transaction_type !== $data->transactionType
+            || ($data->businessAmount !== null
+                && bccomp($transaction->business_amount, $data->businessAmount, 2) !== 0)
+            || ($data->occurredAt !== null
+                && ! $transaction->occurred_at->equalTo($data->occurredAt))) {
+            return false;
+        }
+
+        if ($data->tpn === null && $data->termId === null) {
+            return true;
+        }
+
+        $terminal = $transaction->dejavooTerminal;
+
+        return $terminal !== null
+            && ($data->tpn === null || $terminal->tpn === $data->tpn)
+            && ($data->termId === null || $terminal->term_id === $data->termId);
+    }
+
     private function hasFinancialConflict(
         IpospaysFeedEvent $event,
         MappedIpospaysFeedTransaction $data,
@@ -286,11 +371,27 @@ class IpospaysFeedProcessor
     {
         Log::info('iPOSpays FEED event state changed.', [
             'code' => $code,
+            'processing_stage' => $event->request_type === 'U' ? 'transaction_update' : 'transaction_processing',
+            'request_type' => $event->request_type,
+            'provider_event_id' => $this->safeLogIdentifier($event->provider_event_id),
+            'provider_transaction_id' => $this->safeLogIdentifier($event->provider_transaction_id),
+            'rejection_reason' => $event->error_code,
             'feed_event_id' => $event->id,
             'terminal_id' => $event->dejavoo_terminal_id,
             'location_id' => $event->location_id,
             'normalized_transaction_id' => $event->normalized_transaction_id,
             'status' => $event->status->value,
         ]);
+    }
+
+    private function safeLogIdentifier(?string $identifier): ?string
+    {
+        if ($identifier === null) {
+            return null;
+        }
+
+        return preg_match('/\A[A-Za-z0-9_.:-]{1,191}\z/D', $identifier)
+            ? $identifier
+            : 'sha256:'.hash('sha256', $identifier);
     }
 }

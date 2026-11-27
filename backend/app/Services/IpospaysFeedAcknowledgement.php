@@ -31,6 +31,11 @@ class IpospaysFeedAcknowledgement
         return $this->response('rejected', 'malformed_json', 400);
     }
 
+    public function invalidPayload(): JsonResponse
+    {
+        return $this->response('rejected', 'payload_invalid', 422);
+    }
+
     public function payloadTooLarge(): JsonResponse
     {
         return $this->response('rejected', 'payload_too_large', 413);

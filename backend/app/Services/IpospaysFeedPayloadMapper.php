@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Data\MappedIpospaysFeedTransaction;
 use App\Data\MappedIpospaysFeedUnsupportedEvent;
+use App\Data\MappedIpospaysFeedUpdate;
 use App\Exceptions\IpospaysProviderProfileNotFinalizedException;
 
 class IpospaysFeedPayloadMapper
@@ -11,7 +12,7 @@ class IpospaysFeedPayloadMapper
     public function __construct(private readonly DejavooFeedV1PayloadMapper $dejavooFeedV1) {}
 
     /** @param array<string, mixed> $payload */
-    public function map(array $payload): MappedIpospaysFeedTransaction|MappedIpospaysFeedUnsupportedEvent
+    public function map(array $payload): MappedIpospaysFeedTransaction|MappedIpospaysFeedUpdate|MappedIpospaysFeedUnsupportedEvent
     {
         $profile = trim((string) config('ipospays.feed.mapping_profile'));
 

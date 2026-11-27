@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Webhooks;
 
 use App\Data\MappedIpospaysFeedTransaction;
 use App\Data\MappedIpospaysFeedUnsupportedEvent;
+use App\Data\MappedIpospaysFeedUpdate;
 use App\Exceptions\IpospaysProviderProfileNotFinalizedException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Webhooks\IpospaysFeedRequest;
@@ -13,6 +14,7 @@ use App\Services\IpospaysFeedPayloadMapper;
 use App\Services\IpospaysFeedProcessor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Throwable;
 
 class IpospaysFeedController extends Controller
@@ -29,12 +31,16 @@ class IpospaysFeedController extends Controller
 
         try {
             $mapped = $mapper->map($request->feedPayload());
-            $processingStage = $mapped instanceof MappedIpospaysFeedTransaction
-                ? 'transaction_processing'
-                : 'unsupported_event_processing';
-            $result = $mapped instanceof MappedIpospaysFeedTransaction
-                ? $processor->process($mapped)
-                : $processor->processUnsupported($mapped);
+            $processingStage = match (true) {
+                $mapped instanceof MappedIpospaysFeedTransaction => 'transaction_processing',
+                $mapped instanceof MappedIpospaysFeedUpdate => 'transaction_update',
+                default => 'unsupported_event_processing',
+            };
+            $result = match (true) {
+                $mapped instanceof MappedIpospaysFeedTransaction => $processor->process($mapped),
+                $mapped instanceof MappedIpospaysFeedUpdate => $processor->processUpdate($mapped),
+                default => $processor->processUnsupported($mapped),
+            };
 
             $processingStage = 'acknowledgement';
 
@@ -47,24 +53,50 @@ class IpospaysFeedController extends Controller
             ]);
 
             return $acknowledgement->pendingProviderMapping();
-        } catch (Throwable $exception) {
-            $failureAlerter->record($processingStage);
-            Log::error('iPOSpays FEED processing failed.', [
-                'code' => 'temporary_processing_failure',
-                'request_id' => $this->safeIdentifier(
-                    $request->attributes->get('ipospays_feed_request_id'),
-                ),
-                'processing_stage' => $processingStage,
-                'exception_class' => $exception::class,
-                'exception_message' => $this->safeExceptionMessage(
-                    $exception->getMessage(),
-                    $request->feedPayload(),
-                ),
-                ...$this->safeProviderIdentifiers($request->feedPayload(), $mapped),
-            ]);
+        } catch (InvalidArgumentException $exception) {
+            if ($processingStage === 'payload_mapping') {
+                Log::warning('iPOSpays FEED payload rejected.', [
+                    'code' => 'payload_invalid',
+                    'processing_stage' => $processingStage,
+                    'request_type' => $this->safeIdentifier($request->feedPayload()['requestType'] ?? null),
+                    'rejection_reason' => $this->safeExceptionMessage($exception->getMessage(), $request->feedPayload()),
+                    ...$this->safeProviderIdentifiers($request->feedPayload(), $mapped),
+                ]);
 
-            return $acknowledgement->transientFailure();
+                return $acknowledgement->invalidPayload();
+            }
+
+            return $this->unexpectedFailure($request, $failureAlerter, $acknowledgement, $exception, $processingStage, $mapped);
+        } catch (Throwable $exception) {
+            return $this->unexpectedFailure($request, $failureAlerter, $acknowledgement, $exception, $processingStage, $mapped);
         }
+    }
+
+    private function unexpectedFailure(
+        IpospaysFeedRequest $request,
+        IpospaysFeedFailureAlerter $failureAlerter,
+        IpospaysFeedAcknowledgement $acknowledgement,
+        Throwable $exception,
+        string $processingStage,
+        MappedIpospaysFeedTransaction|MappedIpospaysFeedUpdate|MappedIpospaysFeedUnsupportedEvent|null $mapped,
+    ): JsonResponse {
+        $failureAlerter->record($processingStage);
+        Log::error('iPOSpays FEED processing failed.', [
+            'code' => 'temporary_processing_failure',
+            'request_id' => $this->safeIdentifier(
+                $request->attributes->get('ipospays_feed_request_id'),
+            ),
+            'processing_stage' => $processingStage,
+            'request_type' => $this->safeIdentifier($request->feedPayload()['requestType'] ?? null),
+            'exception_class' => $exception::class,
+            'exception_message' => $this->safeExceptionMessage(
+                $exception->getMessage(),
+                $request->feedPayload(),
+            ),
+            ...$this->safeProviderIdentifiers($request->feedPayload(), $mapped),
+        ]);
+
+        return $acknowledgement->transientFailure();
     }
 
     /**
@@ -73,7 +105,7 @@ class IpospaysFeedController extends Controller
      */
     private function safeProviderIdentifiers(
         array $payload,
-        MappedIpospaysFeedTransaction|MappedIpospaysFeedUnsupportedEvent|null $mapped,
+        MappedIpospaysFeedTransaction|MappedIpospaysFeedUpdate|MappedIpospaysFeedUnsupportedEvent|null $mapped,
     ): array {
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
 
