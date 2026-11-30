@@ -102,7 +102,7 @@ export default function AdminPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-400">
-              Operations
+              Spring Back Logistics Hub · Operations
             </p>
             <h1 className="mt-2 text-3xl font-semibold">
               Owner / Admin Dashboard

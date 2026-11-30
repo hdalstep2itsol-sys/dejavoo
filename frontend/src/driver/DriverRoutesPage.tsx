@@ -129,7 +129,7 @@ export function DriverRoutesPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-400">
-                Driver routes
+                Spring Back Logistics Hub · Driver routes
               </p>
               <h1 className="mt-2 text-3xl font-semibold">Welcome, {user?.name}</h1>
             </div>

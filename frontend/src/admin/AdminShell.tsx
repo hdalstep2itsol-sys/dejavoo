@@ -42,7 +42,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen bg-slate-950 text-slate-100 lg:flex">
         <aside className="border-b border-slate-800 bg-slate-900/90 px-4 py-5 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r lg:px-5">
           <Link href="/admin" className="text-xl font-bold tracking-tight text-white">
-            Dejavoo Operations
+            Spring Back Logistics Hub
           </Link>
           <nav className="mt-5 flex gap-2 overflow-x-auto pb-2 lg:grid lg:overflow-visible" aria-label="Owner administration">
             {navigation.map(([label, href]) => {

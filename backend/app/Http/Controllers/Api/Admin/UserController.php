@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateActiveStatusRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Notifications\AccountCreated;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class UserController extends Controller
 {
@@ -23,6 +27,19 @@ class UserController extends Controller
     public function store(StoreUserRequest $request): JsonResponse
     {
         $user = User::query()->create($request->validated());
+        $user->refresh();
+
+        if (in_array($user->role, [UserRole::Driver, UserRole::WarehouseStaff], true)) {
+            try {
+                $user->notify(new AccountCreated($user->name, $user->email, $user->role));
+            } catch (Throwable $exception) {
+                // Account creation is already committed; email infrastructure must not undo it.
+                Log::error('Account welcome notification could not be queued.', [
+                    'user_id' => $user->id,
+                    'exception_class' => $exception::class,
+                ]);
+            }
+        }
 
         return (new UserResource($user))
             ->response()

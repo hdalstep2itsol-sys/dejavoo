@@ -136,7 +136,7 @@ export function WarehouseLoadsPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-400">
-                Warehouse workflow
+                Spring Back Logistics Hub · Warehouse workflow
               </p>
               <h1 className="mt-2 text-3xl font-semibold">Awaiting Warehouse Count</h1>
               <p className="mt-2 text-slate-400">Signed in as {user?.name}</p>

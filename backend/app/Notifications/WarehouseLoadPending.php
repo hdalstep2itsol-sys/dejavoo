@@ -47,6 +47,6 @@ class WarehouseLoadPending extends Notification implements ShouldQueue
             ->line("Swapped by: {$this->driverName}")
             ->line("Estimated operational units: {$this->operationalUnits}")
             ->line("Load ID: {$this->loadId}")
-            ->line('Open the Logistics Hub warehouse workflow to enter the actual count.');
+            ->line('Open Spring Back Logistics Hub to enter the actual warehouse count.');
     }
 }

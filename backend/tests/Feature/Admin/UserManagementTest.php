@@ -9,8 +9,14 @@ use App\Enums\UserRole;
 use App\Models\Location;
 use App\Models\TrailerLoad;
 use App\Models\User;
+use App\Notifications\AccountCreated;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
+use RuntimeException;
 use Tests\TestCase;
 
 class UserManagementTest extends TestCase
@@ -60,6 +66,98 @@ class UserManagementTest extends TestCase
             $this->assertTrue(Hash::check(self::VALID_PASSWORD, $created->password));
             $this->assertNotSame(self::VALID_PASSWORD, $created->password);
         }
+    }
+
+    public function test_new_driver_and_warehouse_accounts_each_receive_one_password_free_welcome_notice(): void
+    {
+        Notification::fake();
+        $owner = $this->user(UserRole::OwnerAdmin);
+
+        foreach ([[UserRole::Driver, 'Driver'], [UserRole::WarehouseStaff, 'Warehouse Staff']] as [$role, $label]) {
+            $name = "New {$label}";
+            $email = str_replace(' ', '-', strtolower($label)).'@example.test';
+            $response = $this->actingAs($owner)->postJson('/api/admin/users', [
+                'name' => $name,
+                'email' => $email,
+                'role' => $role->value,
+                'password' => self::VALID_PASSWORD,
+            ])->assertCreated();
+
+            $user = User::query()->findOrFail($response->json('data.id'));
+            Notification::assertSentToTimes($user, AccountCreated::class, 1);
+            Notification::assertSentTo($user, AccountCreated::class, function (AccountCreated $notice) use ($name, $email, $label): bool {
+                $mail = $notice->toMail(new User);
+                $content = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
+
+                return $mail->subject === 'Welcome to Spring Back Logistics Hub'
+                    && $mail->greeting === "Hello {$name},"
+                    && str_contains($content, 'Your account has been created')
+                    && str_contains($content, "Assigned role: {$label}")
+                    && str_contains($content, "Registered email: {$email}")
+                    && $mail->actionUrl === 'https://hub.springbackrecyclingtn.com/login'
+                    && str_contains($content, 'contact your administrator to obtain your password')
+                    && $mail->salutation === 'Spring Back Logistics Hub'
+                    && ! str_contains($content, self::VALID_PASSWORD);
+            });
+        }
+
+        Notification::assertCount(2);
+    }
+
+    public function test_welcome_notice_is_queued_and_not_sent_for_edits_or_retried_create_requests(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        Queue::fake();
+        $payload = [
+            'name' => 'New Driver',
+            'email' => 'new-driver@example.test',
+            'role' => UserRole::Driver->value,
+            'password' => self::VALID_PASSWORD,
+        ];
+
+        $this->actingAs($owner)->postJson('/api/admin/users', $payload)->assertCreated();
+        Queue::assertPushed(SendQueuedNotifications::class, 1);
+        $user = User::query()->where('email', $payload['email'])->sole();
+
+        $this->actingAs($owner)->postJson('/api/admin/users', $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->actingAs($owner)->putJson("/api/admin/users/{$user->id}", [
+            'name' => 'Updated Driver',
+        ])->assertOk();
+        Queue::assertPushed(SendQueuedNotifications::class, 1);
+        $this->assertSame(1, User::query()->where('email', $payload['email'])->count());
+    }
+
+    public function test_owner_account_creation_does_not_send_driver_or_warehouse_welcome_notice(): void
+    {
+        Notification::fake();
+        $owner = $this->user(UserRole::OwnerAdmin);
+
+        $this->actingAs($owner)->postJson('/api/admin/users', [
+            'name' => 'Additional Owner',
+            'email' => 'additional-owner@example.test',
+            'role' => UserRole::OwnerAdmin->value,
+            'password' => self::VALID_PASSWORD,
+        ])->assertCreated();
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_failed_notification_dispatch_does_not_undo_account_creation(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->method('send')->willThrowException(new RuntimeException('mail transport unavailable'));
+        $this->app->instance(Dispatcher::class, $dispatcher);
+
+        $this->actingAs($owner)->postJson('/api/admin/users', [
+            'name' => 'Created Despite Mail Failure',
+            'email' => 'mail-failure@example.test',
+            'role' => UserRole::WarehouseStaff->value,
+            'password' => self::VALID_PASSWORD,
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('users', ['email' => 'mail-failure@example.test']);
     }
 
     public function test_duplicate_email_and_invalid_role_are_rejected(): void

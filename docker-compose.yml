@@ -1,7 +1,7 @@
 name: dejavoo
 
 x-backend-environment: &backend-environment
-  APP_NAME: ${APP_NAME:-dejavoo}
+  APP_NAME: ${APP_NAME:-Spring Back Logistics Hub}
   APP_ENV: ${APP_ENV:-local}
   APP_DEBUG: ${APP_DEBUG:-true}
   APP_URL: ${APP_URL:-http://localhost:${BACKEND_PORT:-8080}}
@@ -36,7 +36,7 @@ x-backend-environment: &backend-environment
   MAIL_USERNAME: ${MAIL_USERNAME:-}
   MAIL_PASSWORD: ${MAIL_PASSWORD:-}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
-  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Dejavoo Logistics Hub}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Spring Back Logistics Hub}
   GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
   GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
   GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}

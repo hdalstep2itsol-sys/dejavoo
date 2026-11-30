@@ -47,6 +47,6 @@ class TrailerLoadThresholdReached extends Notification implements ShouldQueue
             ->line("Haul threshold: {$this->haulThreshold}")
             ->line("Driver: {$this->driverName}")
             ->line("Load ID: {$this->loadId}")
-            ->line('Open the Logistics Hub to review the active route.');
+            ->line('Open Spring Back Logistics Hub to review the active route.');
     }
 }
