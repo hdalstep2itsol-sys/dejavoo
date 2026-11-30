@@ -15,6 +15,7 @@ const navigation = [
   ["Load History", "/admin/load-history"],
   ["Users", "/admin/users"],
   ["Reports", "/admin/reports"],
+  ["Transaction Reports", "/admin/transaction-reports"],
 ] as const;
 
 export function AdminShell({ children }: { children: React.ReactNode }) {

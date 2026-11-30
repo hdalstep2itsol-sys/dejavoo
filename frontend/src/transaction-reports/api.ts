@@ -1,0 +1,43 @@
+import { API_URL, ApiError, apiRequest } from "@/lib/api";
+import type { TransactionDetail, TransactionFilters, TransactionReportResponse } from "./types";
+
+function queryString(filters: TransactionFilters, page?: number): string {
+  const params = new URLSearchParams();
+  if (filters.startDate) params.set("start_date", filters.startDate);
+  if (filters.endDate) params.set("end_date", filters.endDate);
+  if (filters.locationId) params.set("location_id", filters.locationId);
+  if (filters.terminal) params.set("terminal", filters.terminal);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.transactionType) params.set("transaction_type", filters.transactionType);
+  if (filters.search) params.set("search", filters.search);
+  if (page) params.set("page", String(page));
+  return params.toString();
+}
+
+export function getTransactionReport(filters: TransactionFilters, page: number): Promise<TransactionReportResponse> {
+  return apiRequest(`/api/admin/transaction-reports?${queryString(filters, page)}`);
+}
+
+export function getTransactionDetail(kind: "event" | "attempt", id: number): Promise<TransactionDetail> {
+  return apiRequest(`/api/admin/transaction-reports/${kind}/${id}`);
+}
+
+export async function downloadTransactionReport(filters: TransactionFilters): Promise<void> {
+  const response = await fetch(`${API_URL}/api/admin/transaction-reports/export/csv?${queryString(filters)}`, {
+    credentials: "include",
+    cache: "no-store",
+    headers: { Accept: "text/csv" },
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => ({}))) as { message?: string };
+    throw new ApiError(response.status, payload.message ?? "Unable to export transaction reports.");
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "transaction-reports.csv";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}

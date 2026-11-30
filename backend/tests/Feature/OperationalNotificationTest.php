@@ -6,6 +6,7 @@ use App\Enums\LocationRouteType;
 use App\Enums\NormalizedTransactionType;
 use App\Enums\TrailerLoadStatus;
 use App\Enums\UserRole;
+use App\Models\IpospaysFeedAttempt;
 use App\Models\IpospaysFeedEvent;
 use App\Models\Location;
 use App\Models\TrailerLoad;
@@ -29,6 +30,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -288,7 +290,7 @@ class OperationalNotificationTest extends TestCase
         $this->assertTrue(Cache::has($alertedKey));
     }
 
-    public function test_owner_dashboard_exposes_only_safe_feed_health_status(): void
+    public function test_feed_health_is_on_transaction_reports_not_dashboard(): void
     {
         $owner = $this->user(UserRole::OwnerAdmin);
         [$location] = $this->locationAndLoad('70.00', $owner);
@@ -315,21 +317,27 @@ class OperationalNotificationTest extends TestCase
         $this->actingAs($owner)
             ->getJson('/api/admin/dashboard')
             ->assertOk()
-            ->assertJsonPath('data.feed_status.state', 'healthy')
-            ->assertJsonPath('data.feed_status.recent_failure_count', 0)
-            ->assertJsonStructure(['data' => ['feed_status' => [
-                'last_processed_at', 'failure_window_seconds',
-            ]]])
-            ->assertJsonMissingPath('data.feed_status.payload')
-            ->assertJsonMissingPath('data.feed_status.exception_message');
-
-        app(IpospaysFeedFailureAlerter::class)->record('transaction_processing');
+            ->assertJsonMissingPath('data.feed_status');
 
         $this->actingAs($owner)
-            ->getJson('/api/admin/dashboard')
+            ->getJson('/api/admin/transaction-reports')
             ->assertOk()
-            ->assertJsonPath('data.feed_status.state', 'warning')
-            ->assertJsonPath('data.feed_status.recent_failure_count', 1);
+            ->assertJsonPath('summary.feed_health', 'healthy')
+            ->assertJsonPath('summary.recent_failure_count', 0);
+
+        IpospaysFeedAttempt::query()->create([
+            'request_id' => (string) Str::uuid(),
+            'processing_stage' => 'authentication',
+            'code' => 'basic_auth_invalid',
+            'http_status' => 401,
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->getJson('/api/admin/transaction-reports')
+            ->assertOk()
+            ->assertJsonPath('summary.feed_health', 'warning')
+            ->assertJsonPath('summary.recent_failure_count', 1);
     }
 
     private function user(UserRole $role, bool $active = true): User

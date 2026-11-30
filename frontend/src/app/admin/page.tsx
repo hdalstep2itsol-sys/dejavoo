@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getAdminDashboard } from "@/dashboards/api";
-import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
+import { displayUnits, titleCase } from "@/dashboards/format";
 import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
 import type { AdminDashboardData } from "@/dashboards/types";
 import { requestErrorMessage } from "@/locations/errors";
@@ -14,12 +14,6 @@ const emptyDashboard: AdminDashboardData = {
     ready_loads: 0,
     awaiting_warehouse_count: 0,
     open_unclaimed_active_loads: 0,
-  },
-  feed_status: {
-    state: "warning",
-    last_processed_at: null,
-    recent_failure_count: 0,
-    failure_window_seconds: 86400,
   },
   locations: [],
 };
@@ -150,37 +144,6 @@ export default function AdminPage() {
               </p>
             </Link>
           ))}
-        </section>
-
-        <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-sm text-slate-400">iPOSpays FEED status</p>
-              <p
-                className={`mt-1 text-lg font-semibold ${dashboard.feed_status.state === "healthy" ? "text-emerald-300" : "text-amber-300"}`}
-              >
-                {dashboard.feed_status.state === "healthy"
-                  ? "Healthy"
-                  : dashboard.feed_status.state === "awaiting_first_transaction"
-                    ? "Awaiting First Transaction"
-                    : "Warning"}
-              </p>
-            </div>
-            <dl className="grid gap-4 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-slate-500">Last processed transaction</dt>
-                <dd className="mt-1 font-medium">
-                  {formatDateTime(dashboard.feed_status.last_processed_at)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Recent processing failures</dt>
-                <dd className="mt-1 font-medium">
-                  {dashboard.feed_status.recent_failure_count}
-                </dd>
-              </div>
-            </dl>
-          </div>
         </section>
 
         <section

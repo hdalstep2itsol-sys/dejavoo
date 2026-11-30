@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Admin\TrailerLoadAdjustmentController;
 use App\Http\Controllers\Api\Admin\TrailerLoadCommitmentController;
 use App\Http\Controllers\Api\Admin\TrailerLoadController;
 use App\Http\Controllers\Api\Admin\TrailerLoadReportController;
+use App\Http\Controllers\Api\Admin\TransactionReportController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Driver\TrailerLoadController as DriverTrailerLoadController;
@@ -58,6 +59,9 @@ Route::prefix('admin')
             ->name('admin.reports.csv');
         Route::get('/reports/export/xlsx', [TrailerLoadReportController::class, 'xlsx'])
             ->name('admin.reports.xlsx');
+        Route::get('/transaction-reports', [TransactionReportController::class, 'index'])->name('admin.transaction-reports.index');
+        Route::get('/transaction-reports/export/csv', [TransactionReportController::class, 'csv'])->name('admin.transaction-reports.csv');
+        Route::get('/transaction-reports/{kind}/{id}', [TransactionReportController::class, 'show'])->name('admin.transaction-reports.show');
 
         Route::get('/drivers', [DriverController::class, 'index'])->name('admin.drivers.index');
 

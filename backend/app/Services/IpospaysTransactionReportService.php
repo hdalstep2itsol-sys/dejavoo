@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\IpospaysFeedEvent;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+class IpospaysTransactionReportService
+{
+    /** @param array<string, mixed> $filters */
+    public function query(array $filters): Builder
+    {
+        $events = DB::table('ipospays_feed_events as e')
+            ->leftJoin('locations as l', 'l.id', '=', 'e.location_id')
+            ->leftJoin('dejavoo_terminals as t', 't.id', '=', 'e.dejavoo_terminal_id')
+            ->leftJoin('normalized_transactions as n', 'n.id', '=', 'e.normalized_transaction_id')
+            ->selectRaw("'event' as kind, e.id as row_id, e.provider_event_id, e.provider_transaction_id, e.event_type, e.request_type, e.status, e.error_code, e.transaction_type, e.tpn, e.term_id, e.location_id, l.name as location_name, e.dejavoo_terminal_id as terminal_id, n.id as normalized_transaction_id, n.trailer_load_id, COALESCE(n.business_amount, e.business_amount) as amount, n.unit_delta as units, e.occurred_at, e.created_at as received_at, e.last_received_at, e.processed_at, e.delivery_count, null as request_id, null as processing_stage, null as http_status")
+            ->whereNotNull('e.provider_event_id');
+
+        $attempts = DB::table('ipospays_feed_attempts as a')
+            ->whereNull('a.feed_event_id')
+            ->selectRaw("'attempt' as kind, a.id as row_id, a.provider_event_id, a.provider_transaction_id, null as event_type, a.request_type, CASE WHEN a.http_status >= 500 THEN 'failed' ELSE 'rejected' END as status, a.code as error_code, null as transaction_type, a.tpn, a.term_id, null as location_id, null as location_name, null as terminal_id, null as normalized_transaction_id, null as trailer_load_id, null as amount, null as units, null as occurred_at, a.created_at as received_at, a.created_at as last_received_at, null as processed_at, 1 as delivery_count, a.request_id, a.processing_stage, a.http_status");
+
+        if (! empty($filters['start_date'])) {
+            $start = CarbonImmutable::parse($filters['start_date'], 'America/Chicago')->startOfDay()->utc();
+            $events->where('e.created_at', '>=', $start);
+            $attempts->where('a.created_at', '>=', $start);
+        }
+        if (! empty($filters['end_date'])) {
+            $end = CarbonImmutable::parse($filters['end_date'], 'America/Chicago')->addDay()->startOfDay()->utc();
+            $events->where('e.created_at', '<', $end);
+            $attempts->where('a.created_at', '<', $end);
+        }
+
+        $rows = DB::query()->fromSub($events->unionAll($attempts), 'r');
+        if (! empty($filters['location_id'])) {
+            $rows->where('r.location_id', $filters['location_id']);
+        }
+        if (! empty($filters['terminal'])) {
+            $rows->where(fn (Builder $q) => $q->where('r.tpn', $filters['terminal'])->orWhere('r.term_id', $filters['terminal']));
+        }
+        if (! empty($filters['status'])) {
+            $rows->where('r.status', $filters['status']);
+        }
+        if (! empty($filters['transaction_type'])) {
+            $rows->where('r.transaction_type', $filters['transaction_type']);
+        }
+        if (! empty($filters['search'])) {
+            $search = addcslashes($filters['search'], '%_\\');
+            $rows->where(fn (Builder $q) => $q->where('r.provider_transaction_id', 'like', "%{$search}%")
+                ->orWhere('r.provider_event_id', 'like', "%{$search}%")
+                ->orWhere('r.tpn', 'like', "%{$search}%"));
+        }
+
+        return $rows;
+    }
+
+    /** @param array<string, mixed> $filters */
+    public function summary(array $filters): array
+    {
+        $row = DB::query()->fromSub($this->query($filters), 'filtered')
+            ->selectRaw("COUNT(DISTINCT CASE WHEN kind = 'event' AND event_type = 'Transaction' THEN provider_transaction_id END) as total_transactions")
+            ->selectRaw('COUNT(DISTINCT CASE WHEN normalized_transaction_id IS NOT NULL THEN normalized_transaction_id END) as successfully_processed_transactions')
+            ->selectRaw("SUM(CASE WHEN status IN ('failed', 'rejected', 'terminal_unknown', 'terminal_inactive', 'location_inactive') THEN 1 ELSE 0 END) as failed_rejected_requests")
+            ->selectRaw("SUM(CASE WHEN status = 'conflict' THEN 1 ELSE 0 END) as conflicts")
+            ->selectRaw("SUM(CASE WHEN status = 'duplicate' THEN 1 ELSE 0 END) as duplicates")
+            ->selectRaw('SUM(delivery_count) as recorded_delivery_attempts')
+            ->first();
+
+        $amounts = DB::query()->fromSub($this->query($filters), 'financial')
+            ->whereNotNull('normalized_transaction_id')
+            ->groupBy('normalized_transaction_id')
+            ->selectRaw("MAX(CASE WHEN transaction_type = 'sale' THEN amount ELSE -amount END) as signed_amount");
+        $netAmount = DB::query()->fromSub($amounts, 'unique_financial')->sum('signed_amount');
+
+        // Operational health is global and current; report filters must not hide a live failure.
+        $recentSeconds = max(60, (int) config('operations.feed_health.recent_failure_seconds', 86400));
+        $recentFailures = DB::table('ipospays_feed_attempts')
+            ->where('created_at', '>=', now()->subSeconds($recentSeconds))
+            ->where('http_status', '>=', 400)
+            ->count();
+        $recentFailures += IpospaysFeedEvent::query()
+            ->where('created_at', '>=', now()->subSeconds($recentSeconds))
+            ->whereIn('status', ['failed', 'rejected', 'conflict', 'terminal_unknown', 'terminal_inactive', 'location_inactive'])
+            ->whereRaw('NOT EXISTS (SELECT 1 FROM ipospays_feed_attempts AS attempt WHERE attempt.feed_event_id = ipospays_feed_events.id)')
+            ->count();
+        $lastProcessedAt = IpospaysFeedEvent::query()
+            ->whereNotNull('normalized_transaction_id')
+            ->whereNotNull('processed_at')
+            ->max('processed_at');
+
+        return [
+            'total_transactions' => (int) $row->total_transactions,
+            'successfully_processed_transactions' => (int) $row->successfully_processed_transactions,
+            'failed_rejected_requests' => (int) $row->failed_rejected_requests,
+            'conflicts' => (int) $row->conflicts,
+            'duplicates' => (int) $row->duplicates,
+            'net_processed_amount' => (string) ($netAmount ?? '0.00'),
+            'recorded_delivery_attempts' => (int) $row->recorded_delivery_attempts,
+            'last_processed_at' => $lastProcessedAt,
+            'recent_failure_count' => $recentFailures,
+            'failure_window_seconds' => $recentSeconds,
+            'feed_health' => $recentFailures > 0 ? 'warning' : ($lastProcessedAt ? 'healthy' : 'awaiting_first_transaction'),
+        ];
+    }
+}

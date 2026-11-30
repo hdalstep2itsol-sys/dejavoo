@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\IpospaysFeedHmacStatus;
 use App\Services\IpospaysFeedAcknowledgement;
+use App\Services\IpospaysFeedAttemptRecorder;
 use App\Services\IpospaysFeedAuthDiagnosticLogger;
 use App\Services\IpospaysFeedBasicAuthVerifier;
 use App\Services\IpospaysFeedDiagnosticObserver;
@@ -24,6 +25,7 @@ class VerifyIpospaysFeedHmac
         private readonly IpospaysFeedAcknowledgement $acknowledgement,
         private readonly IpospaysFeedDiagnosticObserver $diagnostics,
         private readonly IpospaysFeedAuthDiagnosticLogger $authDiagnostics,
+        private readonly IpospaysFeedAttemptRecorder $attempts,
     ) {}
 
     /**
@@ -36,7 +38,17 @@ class VerifyIpospaysFeedHmac
         Log::shareContext(['request_id' => $requestId]);
 
         try {
-            return $this->authenticate($request, $next, $requestId);
+            $response = $this->authenticate($request, $next, $requestId);
+            $responseBody = json_decode($response->getContent() ?: '{}', true);
+            $code = is_array($responseBody) ? ($responseBody['code'] ?? null) : null;
+            if ($code === 'payload_invalid' || $code === 'provider_mapping_unfinalized') {
+                $request->attributes->set('ipospays_feed_stage', 'payload_mapping');
+            } elseif ($request->attributes->has('ipospays_feed_payload')) {
+                $request->attributes->set('ipospays_feed_stage', 'event_processing');
+            }
+            $this->attempts->record($request, $response);
+
+            return $response;
         } finally {
             Log::flushSharedContext();
         }

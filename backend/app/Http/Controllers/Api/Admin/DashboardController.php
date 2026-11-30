@@ -7,10 +7,8 @@ use App\Enums\TrailerLoadStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\LoadHistoryRequest;
 use App\Http\Resources\TrailerLoadResource;
-use App\Models\IpospaysFeedEvent;
 use App\Models\Location;
 use App\Models\TrailerLoad;
-use App\Services\IpospaysFeedFailureAlerter;
 use App\Services\TrailerLoadReportService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +18,6 @@ class DashboardController extends Controller
 {
     public function dashboard(
         Request $request,
-        IpospaysFeedFailureAlerter $failureAlerter,
     ): JsonResponse {
         $locations = Location::query()
             ->where('is_active', true)
@@ -35,39 +32,21 @@ class DashboardController extends Controller
             ->get();
 
         $activeByLocation = $activeLoads->keyBy('location_id');
-        $lastProcessedAt = IpospaysFeedEvent::query()
-            ->whereNotNull('normalized_transaction_id')
-            ->whereNotNull('processed_at')
-            ->max('processed_at');
-        $recentFailureCount = $failureAlerter->recentFailureCount();
 
         return response()->json([
             'data' => [
                 'summary' => [
                     'active_locations' => $locations->count(),
                     'ready_loads' => $activeLoads
-                        ->filter(fn(TrailerLoad $load) => $load->operationalStatus() === 'ready')
+                        ->filter(fn (TrailerLoad $load) => $load->operationalStatus() === 'ready')
                         ->count(),
                     'awaiting_warehouse_count' => TrailerLoad::query()
                         ->where('status', TrailerLoadStatus::PendingWarehouseCount->value)
                         ->count(),
                     'open_unclaimed_active_loads' => $activeLoads
-                        ->filter(fn(TrailerLoad $load) => $load->location->route_type === LocationRouteType::Open
+                        ->filter(fn (TrailerLoad $load) => $load->location->route_type === LocationRouteType::Open
                             && $load->committed_driver_id === null)
                         ->count(),
-                ],
-                'feed_status' => [
-                    'state' => $recentFailureCount > 0
-                        ? 'warning'
-                        : ($lastProcessedAt === null
-                            ? 'awaiting_first_transaction'
-                            : 'healthy'),
-                    'last_processed_at' => $lastProcessedAt,
-                    'recent_failure_count' => $recentFailureCount,
-                    'failure_window_seconds' => max(
-                        60,
-                        (int) config('operations.feed_health.recent_failure_seconds', 86400),
-                    ),
                 ],
                 'locations' => $locations->map(function (Location $location) use ($activeByLocation, $request) {
                     $load = $activeByLocation->get($location->getKey());
@@ -134,7 +113,7 @@ class DashboardController extends Controller
         $loads = $query->get();
 
         $locations = Location::query()
-            ->whereHas('trailerLoads', fn(Builder $loadQuery) => $loadQuery->whereIn('status', [
+            ->whereHas('trailerLoads', fn (Builder $loadQuery) => $loadQuery->whereIn('status', [
                 TrailerLoadStatus::PendingWarehouseCount->value,
                 TrailerLoadStatus::Completed->value,
             ]))
