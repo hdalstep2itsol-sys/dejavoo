@@ -91,6 +91,29 @@ class OperationalDashboardTest extends TestCase
             ->assertJsonValidationErrors('status');
     }
 
+    public function test_dashboard_returns_fresh_uncapped_count_after_positive_and_negative_manual_adjustments(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        $location = $this->location('Live status', LocationRouteType::Open);
+        $load = $this->load($location, $owner);
+        $path = "/api/admin/locations/{$location->id}/trailer-loads/{$load->id}/adjustments";
+
+        $this->actingAs($owner)->postJson($path, [
+            'unit_delta' => '100.00000000', 'reason' => 'Verified count',
+        ])->assertCreated();
+        $this->getJson('/api/admin/dashboard')->assertOk()
+            ->assertJsonPath('data.locations.0.active_load.operational_units', '100.00000000');
+
+        $this->postJson($path, [
+            'unit_delta' => '-45.00000000', 'reason' => 'Verified count correction',
+        ])->assertCreated();
+        $this->getJson('/api/admin/dashboard')->assertOk()
+            ->assertJsonPath('data.locations.0.active_load.operational_units', '55.00000000')
+            ->assertJsonPath('data.locations.0.active_load.operational_status', 'active');
+        $this->assertSame(TrailerLoadStatus::Active, $load->fresh()->status);
+        $this->assertSame(1, $location->trailerLoads()->count());
+    }
+
     public function test_driver_dashboard_only_returns_relevant_routes_history_and_ready_count(): void
     {
         $owner = $this->user(UserRole::OwnerAdmin);

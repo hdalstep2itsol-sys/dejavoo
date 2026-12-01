@@ -7,6 +7,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { requestErrorMessage } from "@/locations/errors";
 import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
 import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
+import { trailerStatusForUnits, trailerStatusLabel } from "@/dashboards/trailerStatus";
 import type { TrailerLoad } from "@/trailer-loads/types";
 import { claimDriverRoute, listDriverRoutes, swapDriverTrailer } from "./api";
 
@@ -63,10 +64,15 @@ export function DriverRoutesPage() {
         }
       });
 
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadRoutes();
+    }, 60_000);
+
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [loadRoutes]);
 
   async function claim(loadId: number) {
     setClaimingId(loadId);
@@ -158,7 +164,7 @@ export function DriverRoutesPage() {
           <section className="mt-7 grid gap-4 sm:grid-cols-3">
             <SummaryCard label="My Active Routes" count={summary.my_active_routes} loading={loading} />
             <SummaryCard label="Open Routes" count={summary.open_routes} loading={loading} />
-            <SummaryCard label="Ready Loads" count={summary.ready_loads} loading={loading} />
+            <SummaryCard label="Ready / Over Loads" count={myRoutes.filter((load) => ["ready", "over"].includes(trailerStatusForUnits(load.operational_units))).length} loading={loading} />
           </section>
 
           <RouteSection title="My Routes" loading={loading} empty="No routes are committed to you.">
@@ -252,12 +258,12 @@ function RouteCard({
     <article className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
       <h3 className="text-xl font-semibold">{load.location?.name}</h3>
       <div className="mt-3 flex flex-wrap items-center gap-4">
-        <OperationalBadge status={load.operational_status} units={load.operational_units} threshold={load.location?.haul_threshold} />
-        <LoadProgress percentage={load.progress_percentage} />
+        <OperationalBadge units={load.operational_units} />
+        <LoadProgress units={load.operational_units} />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
         <RouteDetail label="Route type" value={load.location?.route_type === "dedicated" ? "Dedicated" : "Open"} />
-        <RouteDetail label="Load status" value={titleCase(load.operational_status)} />
+        <RouteDetail label="Load status" value={trailerStatusLabel(trailerStatusForUnits(load.operational_units))} />
         <RouteDetail label="Started" value={formatDateTime(load.started_at)} />
         <RouteDetail label="Operational units" value={displayUnits(load.operational_units)} />
         <RouteDetail label="Calculated units" value={displayUnits(load.calculated_units)} />

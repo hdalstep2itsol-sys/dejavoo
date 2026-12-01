@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getAdminDashboard } from "@/dashboards/api";
 import { displayUnits, titleCase } from "@/dashboards/format";
 import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
+import { trailerStatusForUnits } from "@/dashboards/trailerStatus";
 import type { AdminDashboardData } from "@/dashboards/types";
 import { requestErrorMessage } from "@/locations/errors";
 
@@ -74,8 +75,11 @@ export default function AdminPage() {
       "#active-locations",
     ],
     [
-      "Ready Loads",
-      dashboard.summary.ready_loads,
+      "Ready / Over Loads",
+      dashboard.locations.filter((location) => {
+        const units = location.active_load?.operational_units;
+        return units !== undefined && ["ready", "over"].includes(trailerStatusForUnits(units));
+      }).length,
       "/admin/routes?status=ready",
     ],
     [
@@ -203,7 +207,7 @@ export default function AdminPage() {
                         <td className="px-4 py-4">
                           {load ? (
                             <LoadProgress
-                              percentage={load.progress_percentage}
+                              units={load.operational_units}
                             />
                           ) : (
                             "—"
@@ -212,9 +216,7 @@ export default function AdminPage() {
                         <td className="px-4 py-4">
                           {load ? (
                             <OperationalBadge
-                              status={load.operational_status}
                               units={load.operational_units}
-                              threshold={location.haul_threshold}
                             />
                           ) : (
                             "—"

@@ -107,8 +107,16 @@ export function TrailerLoadPanel({
         }
       });
 
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void getCurrentTrailerLoad(location.id)
+        .then((current) => { if (!cancelled) setCurrentLoad(current); })
+        .catch((caught) => { if (!cancelled) setError(requestErrorMessage(caught)); });
+    }, 60_000);
+
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
   }, [location.id]);
 
@@ -195,8 +203,8 @@ export function TrailerLoadPanel({
           <div>
             <dt className="text-sm text-slate-400">Readiness</dt>
             <dd className="mt-1 flex flex-wrap items-center gap-3">
-              <OperationalBadge status={currentLoad.operational_status} units={currentLoad.operational_units} threshold={location.haul_threshold} />
-              <LoadProgress percentage={currentLoad.progress_percentage} />
+              <OperationalBadge units={currentLoad.operational_units} />
+              <LoadProgress units={currentLoad.operational_units} />
             </dd>
           </div>
           <LoadDetail
