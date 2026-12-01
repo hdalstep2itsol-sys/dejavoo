@@ -1,23 +1,36 @@
 "use client";
 
 import Link from "next/link";
+import { ClipboardCheck, ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getAdminPendingLoads } from "@/dashboards/api";
 import { displayUnits, formatDateTime } from "@/dashboards/format";
 import { requestErrorMessage } from "@/locations/errors";
 import type { TrailerLoad } from "@/trailer-loads/types";
+import "@/design/operations-theme.css";
 
 export default function AdminWarehousePendingPage() {
   const [loads, setLoads] = useState<TrailerLoad[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  useEffect(() => { let cancelled = false; void getAdminPendingLoads().then((data) => { if (!cancelled) setLoads(data); }).catch((caught) => { if (!cancelled) setError(requestErrorMessage(caught)); }).finally(() => { if (!cancelled) setLoading(false); }); return () => { cancelled = true; }; }, []);
+  useEffect(() => {
+    let cancelled = false;
+    void getAdminPendingLoads().then((data) => { if (!cancelled) setLoads(data); }).catch((caught) => { if (!cancelled) setError(requestErrorMessage(caught)); }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   return (
-    <main className="min-h-screen px-4 py-8 sm:px-6 lg:px-8"><div className="mx-auto max-w-7xl">
-      <h1 className="text-3xl font-semibold">Pending Warehouse Counts</h1><p className="mt-2 text-slate-400">Read-only operational view. Warehouse staff complete counts.</p>
-      {error && <p role="alert" className="mt-5 rounded-lg bg-red-950 px-4 py-3 text-red-200">{error}</p>}
-      <section className="mt-6 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">{loading ? <p className="p-8 text-center text-slate-400">Loading pending loads...</p> : loads.length === 0 ? <p className="p-8 text-center text-slate-400">No loads are awaiting warehouse count.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[950px] text-left text-sm"><thead className="bg-slate-950/60 text-slate-400"><tr>{["Location", "Swapped by", "Swapped at", "Calculated", "Adjustments", "Operational", "Warehouse actual", ""].map((heading) => <th key={heading} className="px-4 py-3 font-medium">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-800">{loads.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{load.swapped_by?.name ?? "Not recorded"}</td><td className="px-4 py-4">{formatDateTime(load.swapped_at)}</td><td className="px-4 py-4">{displayUnits(load.calculated_units)}</td><td className="px-4 py-4">{displayUnits(load.manual_adjustment_units)}</td><td className="px-4 py-4">{displayUnits(load.operational_units)}</td><td className="px-4 py-4 text-amber-300">Pending</td><td className="px-4 py-4"><Link href={`/admin/locations/${load.location_id}`} className="font-semibold text-cyan-300">Location / load detail</Link></td></tr>)}</tbody></table></div>}</section>
+    <main className="operations-theme min-h-screen px-5 py-8 sm:px-8 lg:px-10"><div className="mx-auto max-w-[1500px]">
+      <p className="eyebrow">Operations / warehouse</p><h1 className="page-title">Pending Warehouse Counts</h1><p className="page-description">Track swapped loads awaiting an actual unloading count. Warehouse staff complete confirmations.</p>
+      <div className="metric-card mt-7 max-w-sm"><span className="metric-icon"><ClipboardCheck className="size-5" /></span><div><p className="metric-label">Awaiting confirmation</p><p className="metric-value">{loading ? "—" : loads.length}</p></div></div>
+      {error && <p role="alert" className="error-banner">{error}</p>}
+      <section className="panel mt-6 overflow-hidden" aria-label="Pending loads">
+        <div className="border-b border-[#DDE5DF] px-5 py-4"><h2 className="font-semibold">Outstanding loads</h2><p className="mt-1 text-sm text-[#6B756F]">Estimated operational units remain separate from the warehouse actual count.</p></div>
+        {loading ? <p role="status" className="p-8 text-center text-[#6B756F]">Loading pending loads…</p> : loads.length === 0 ? <p className="p-8 text-center text-[#6B756F]">No loads are awaiting warehouse count.</p> : <>
+          <div className="grid gap-3 p-4 md:hidden">{loads.map((load) => <article key={load.id} className="rounded-xl border border-[#DDE5DF] p-4"><div className="flex items-start justify-between gap-3"><h3 className="font-semibold">{load.location?.name}</h3><span className="rounded-full bg-[#FFF4DC] px-2.5 py-1 text-xs font-semibold text-[#9A5D09]">Pending</span></div><p className="mt-1 text-xs text-[#6B756F]">Load #{load.id} · Swapped {formatDateTime(load.swapped_at)}</p><dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="detail-label">Estimated units</dt><dd className="mt-1 font-semibold">{displayUnits(load.operational_units)}</dd></div><div><dt className="detail-label">Swapped by</dt><dd className="mt-1">{load.swapped_by?.name ?? "Not recorded"}</dd></div></dl><Link href={`/admin/locations/${load.location_id}`} className="mt-4 inline-flex items-center gap-1 font-semibold text-[#356B45]">Location detail <ArrowRight className="size-4" /></Link></article>)}</div>
+          <div className="hidden overflow-x-auto md:block"><table className="data-table min-w-[900px]"><thead><tr>{["Location / load", "Swapped by", "Swapped at", "Calculated", "Adjustments", "Estimated units", "Warehouse", ""].map((heading) => <th key={heading}>{heading}</th>)}</tr></thead><tbody>{loads.map((load) => <tr key={load.id}><td><span className="font-semibold">{load.location?.name}</span><span className="block text-xs text-[#6B756F]">Load #{load.id}</span></td><td>{load.swapped_by?.name ?? "Not recorded"}</td><td>{formatDateTime(load.swapped_at)}</td><td>{displayUnits(load.calculated_units)}</td><td>{displayUnits(load.manual_adjustment_units)}</td><td className="font-semibold">{displayUnits(load.operational_units)}</td><td><span className="rounded-full bg-[#FFF4DC] px-2.5 py-1 text-xs font-semibold text-[#9A5D09]">Pending</span></td><td><Link href={`/admin/locations/${load.location_id}`} className="font-semibold text-[#356B45] hover:underline">Details</Link></td></tr>)}</tbody></table></div>
+        </>}
+      </section>
     </div></main>
   );
 }

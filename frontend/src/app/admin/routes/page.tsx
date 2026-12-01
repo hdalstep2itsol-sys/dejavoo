@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight, Route, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAdminRoutes } from "@/dashboards/api";
 import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
@@ -11,6 +12,7 @@ import { requestErrorMessage } from "@/locations/errors";
 import type { DriverOption } from "@/locations/types";
 import { assignTrailerLoadDriver, removeTrailerLoadDriver } from "@/trailer-loads/api";
 import type { TrailerLoad } from "@/trailer-loads/types";
+import "@/design/operations-theme.css";
 
 export default function AdminRoutesPage() {
   const [loads, setLoads] = useState<TrailerLoad[]>([]);
@@ -83,16 +85,17 @@ export default function AdminRoutesPage() {
   }
 
   return (
-    <main className="min-h-screen px-4 py-8 sm:px-6 lg:px-8"><div className="mx-auto max-w-7xl">
-      <h1 className="text-3xl font-semibold">Routes / Assignments</h1><p className="mt-2 text-slate-400">Current active loads and driver commitments.</p>
-      <div className="mt-6 flex flex-wrap gap-3"><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"><option value="">All readiness statuses</option><option value="filling">Filling</option><option value="almost_ready">Almost Ready</option><option value="ready_only">Ready (70–74)</option><option value="over">Over</option><option value="ready">Ready or Over (70+)</option><option value="active">Below Ready</option></select><select value={assignmentFilter} onChange={(event) => setAssignmentFilter(event.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"><option value="">All assignment states</option><option value="unclaimed">Open / unclaimed</option></select></div>
-      {error && <p role="alert" className="mt-5 rounded-lg bg-red-950 px-4 py-3 text-red-200">{error}</p>}
-      <section className="mt-6 grid gap-4">
-        {loading ? <p className="text-slate-400">Loading routes...</p> : visibleLoads.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-slate-400">No active routes match these filters.</p> : visibleLoads.map((load) => (
-          <article key={load.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-semibold">{load.location?.name}</h2><p className="mt-1 text-sm text-slate-500">Started {formatDateTime(load.started_at)}</p></div><OperationalBadge units={load.operational_units} /></div>
-            <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4"><Detail label="Route type" value={titleCase(load.location?.route_type ?? "open")} /><Detail label="Operational / threshold" value={`${displayUnits(load.operational_units)} / ${displayUnits(load.location?.haul_threshold ?? "0")}`} /><div><dt className="text-slate-500">Progress</dt><dd className="mt-1"><LoadProgress units={load.operational_units} /></dd></div><Detail label="Commitment" value={load.committed_driver ? `${load.committed_driver.name}${load.committed_driver.is_active ? "" : " (Inactive)"}` : "Unclaimed"} /><Detail label="Commitment source" value={load.commitment_source ? titleCase(load.commitment_source) : "None"} /><Detail label="Assignment state" value={load.committed_driver ? "Committed" : "Available"} /></dl>
-            <div className="mt-5 flex flex-wrap items-center gap-3"><select value={selected[load.id] ?? ""} onChange={(event) => setSelected((current) => ({ ...current, [load.id]: event.target.value }))} className="min-w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5"><option value="">No committed driver</option>{drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}</select><button type="button" disabled={savingId !== null} onClick={() => saveAssignment(load)} className="rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 disabled:opacity-60">{savingId === load.id ? "Saving..." : "Save assignment"}</button><Link href={`/admin/locations/${load.location_id}`} className="font-semibold text-cyan-300">Location detail</Link></div>
+    <main className="operations-theme min-h-screen px-5 py-8 sm:px-8 lg:px-10"><div className="mx-auto max-w-[1500px]">
+      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="eyebrow">Operations / dispatch</p><h1 className="page-title">Routes / Assignments</h1><p className="page-description">See trailer readiness and manage current driver commitments.</p></div><Route className="hidden size-8 text-[#356B45] sm:block" aria-hidden="true" /></div>
+      <div className="mt-7 grid gap-3 sm:grid-cols-2"><div className="metric-card"><span className="metric-icon"><Route className="size-5" /></span><div><p className="metric-label">Active routes</p><p className="metric-value">{loading ? "—" : loads.length}</p></div></div><div className="metric-card"><span className="metric-icon"><Users className="size-5" /></span><div><p className="metric-label">Unclaimed routes</p><p className="metric-value">{loading ? "—" : loads.filter((load) => !load.committed_driver).length}</p></div></div></div>
+      <div className="panel mt-6 p-4 sm:p-5"><div className="flex flex-wrap items-center gap-3"><label className="filter-label">Readiness<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="field"><option value="">All statuses</option><option value="filling">Filling</option><option value="almost_ready">Almost Ready</option><option value="ready_only">Ready (70–74)</option><option value="over">Over</option><option value="ready">Ready or Over (70+)</option><option value="active">Below Ready</option></select></label><label className="filter-label">Assignment<select value={assignmentFilter} onChange={(event) => setAssignmentFilter(event.target.value)} className="field"><option value="">All assignments</option><option value="unclaimed">Open / unclaimed</option></select></label><p className="ml-auto text-sm text-[#6B756F]">{visibleLoads.length} shown</p></div></div>
+      {error && <p role="alert" className="error-banner">{error}</p>}
+      <section className="mt-6 grid gap-4" aria-label="Current routes">
+        {loading ? <p role="status" className="empty-panel">Loading routes…</p> : visibleLoads.length === 0 ? <p className="empty-panel">No active routes match these filters.</p> : visibleLoads.map((load) => (
+          <article key={load.id} className="panel p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow">{titleCase(load.location?.route_type ?? "open")} route · Load #{load.id}</p><h2 className="mt-1 text-xl font-semibold">{load.location?.name}</h2><p className="mt-1 text-sm text-[#6B756F]">Started {formatDateTime(load.started_at)}</p></div><OperationalBadge units={load.operational_units} /></div>
+            <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4"><Detail label="Mattresses / threshold" value={`${displayUnits(load.operational_units)} / ${displayUnits(load.location?.haul_threshold ?? "0")}`} /><div><dt className="detail-label">Progress to 70</dt><dd className="mt-1"><LoadProgress units={load.operational_units} /></dd></div><Detail label="Committed driver" value={load.committed_driver ? `${load.committed_driver.name}${load.committed_driver.is_active ? "" : " (Inactive)"}` : "Unclaimed"} /><Detail label="Commitment" value={load.commitment_source ? titleCase(load.commitment_source) : "Available"} /></dl>
+            <div className="mt-5 flex flex-wrap items-end gap-3 border-t border-[#DDE5DF] pt-5"><label className="filter-label flex-1 sm:flex-none">Assign driver<select value={selected[load.id] ?? ""} onChange={(event) => setSelected((current) => ({ ...current, [load.id]: event.target.value }))} className="field min-w-56"><option value="">No committed driver</option>{drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}</select></label><button type="button" disabled={savingId !== null} onClick={() => saveAssignment(load)} className="primary-button">{savingId === load.id ? "Saving…" : "Save assignment"}</button><Link href={`/admin/locations/${load.location_id}`} className="secondary-button">Location detail <ArrowRight className="size-4" /></Link></div>
           </article>
         ))}
       </section>
@@ -100,4 +103,4 @@ export default function AdminRoutesPage() {
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) { return <div><dt className="text-slate-500">{label}</dt><dd className="mt-1 font-medium">{value}</dd></div>; }
+function Detail({ label, value }: { label: string; value: string }) { return <div><dt className="detail-label">{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>; }

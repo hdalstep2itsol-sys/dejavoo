@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Truck, Route, History, LogOut, ArrowRight } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { useAuth } from "@/auth/AuthProvider";
 import { requestErrorMessage } from "@/locations/errors";
@@ -10,6 +11,9 @@ import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
 import { trailerStatusForUnits, trailerStatusLabel } from "@/dashboards/trailerStatus";
 import type { TrailerLoad } from "@/trailer-loads/types";
 import { claimDriverRoute, listDriverRoutes, swapDriverTrailer } from "./api";
+import { BrandLogo } from "@/design/BrandLogo";
+import { phaseOneFont } from "@/design/phaseOneFont";
+import "@/design/operations-theme.css";
 
 export function DriverRoutesPage() {
   const { user, logout } = useAuth();
@@ -130,33 +134,25 @@ export function DriverRoutesPage() {
 
   return (
     <ProtectedRoute allowedRole="driver">
-      <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
+      <main className={`operations-theme portal-theme min-h-screen px-4 pb-14 text-[#202923] sm:px-6 lg:px-8 ${phaseOneFont.className}`}>
         <div className="mx-auto max-w-6xl">
+          <header className="-mx-4 flex items-center justify-between gap-3 border-b border-[#DDE5DF] bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"><div className="flex min-w-0 items-center gap-3"><BrandLogo compact /><div className="min-w-0"><p className="truncate text-sm font-bold">Spring Back Logistics Hub</p><p className="text-xs text-[#6B756F]">Driver portal</p></div></div><button type="button" disabled={loggingOut} onClick={handleLogout} className="secondary-button shrink-0" aria-label="Sign out"><LogOut className="size-4" /><span className="hidden sm:inline">{loggingOut ? "Signing out…" : "Sign out"}</span></button></header>
+          <nav aria-label="Driver sections" className="-mx-4 flex gap-2 overflow-x-auto border-b border-[#DDE5DF] bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"><a href="#my-routes" className="secondary-button shrink-0"><Truck className="size-4" />My routes</a><a href="#open-routes" className="secondary-button shrink-0"><Route className="size-4" />Open routes</a><a href="#haul-history" className="secondary-button shrink-0"><History className="size-4" />History</a></nav>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-400">
-                Spring Back Logistics Hub · Driver routes
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold">Welcome, {user?.name}</h1>
+              <p className="eyebrow mt-8">Today&apos;s routes</p>
+              <h1 className="page-title">Welcome, {user?.name}</h1><p className="page-description">Review your trailers, claim open routes and record completed swaps.</p>
             </div>
-            <button
-              type="button"
-              disabled={loggingOut}
-              onClick={handleLogout}
-              className="rounded-lg border border-slate-700 px-4 py-2.5 font-semibold disabled:opacity-60"
-            >
-              {loggingOut ? "Signing out..." : "Sign out"}
-            </button>
           </div>
 
           {error && (
-            <p role="alert" className="mt-6 rounded-lg bg-red-950 px-4 py-3 text-red-200">
+            <p role="alert" className="error-banner">
               {error}
             </p>
           )}
 
           {success && (
-            <p role="status" className="mt-6 rounded-lg bg-emerald-950 px-4 py-3 text-emerald-200">
+            <p role="status" className="success-banner">
               {success}
             </p>
           )}
@@ -167,29 +163,29 @@ export function DriverRoutesPage() {
             <SummaryCard label="Ready / Over Loads" count={myRoutes.filter((load) => ["ready", "over"].includes(trailerStatusForUnits(load.operational_units))).length} loading={loading} />
           </section>
 
-          <RouteSection title="My Routes" loading={loading} empty="No routes are committed to you.">
+          <RouteSection id="my-routes" title="My Routes" loading={loading} empty="No routes are committed to you.">
             {myRoutes.map((load) => (
               <RouteCard key={load.id} load={load}>
                 <button
                   type="button"
                   disabled={swappingId !== null}
                   onClick={() => swap(load)}
-                  className="mt-4 rounded-lg border border-amber-700 px-4 py-2.5 font-semibold text-amber-200 disabled:opacity-60"
+                  className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#356B45] px-4 py-3 font-semibold text-white disabled:opacity-60 sm:w-auto"
                 >
-                  {swappingId === load.id ? "Recording swap..." : "Mark Trailer Swapped"}
+                  {swappingId === load.id ? "Recording swap..." : "Mark Trailer Swapped"}<ArrowRight className="size-4" />
                 </button>
               </RouteCard>
             ))}
           </RouteSection>
 
-          <RouteSection title="Open Routes" loading={loading} empty="No open routes are available.">
+          <RouteSection id="open-routes" title="Open Routes" loading={loading} empty="No open routes are available.">
             {openRoutes.map((load) => (
               <RouteCard key={load.id} load={load}>
                 <button
                   type="button"
                   disabled={claimingId !== null}
                   onClick={() => claim(load.id)}
-                  className="mt-4 rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 disabled:opacity-60"
+                  className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#356B45] px-4 py-3 font-semibold text-white disabled:opacity-60 sm:w-auto"
                 >
                   {claimingId === load.id ? "Claiming..." : "Claim Route"}
                 </button>
@@ -197,18 +193,21 @@ export function DriverRoutesPage() {
             ))}
           </RouteSection>
 
-          <section className="mt-8">
+          <section id="haul-history" className="mt-10 scroll-mt-6">
             <h2 className="text-2xl font-semibold">My Haul History</h2>
             {loading ? (
-              <p className="mt-4 text-slate-400">Loading haul history...</p>
+              <p role="status" className="empty-panel mt-4">Loading haul history...</p>
             ) : history.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-slate-700 p-6 text-slate-400">No completed trailer swaps yet.</p>
+              <p className="empty-panel mt-4">No completed trailer swaps yet.</p>
             ) : (
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
+              <div className="mt-4">
+                <div className="grid gap-3 md:hidden">{history.map((load) => <article key={load.id} className="panel p-4"><h3 className="font-semibold">{load.location?.name}</h3><p className="mt-1 text-xs text-[#6B756F]">Swapped {formatDateTime(load.swapped_at)}</p><dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><RouteDetail label="Mattresses" value={displayUnits(load.operational_units)} /><RouteDetail label="Warehouse" value={titleCase(load.status)} /><RouteDetail label="Actual count" value={String(load.warehouse_actual_count ?? "Pending")} /></dl></article>)}</div>
+                <div className="panel hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="bg-slate-950/60 text-slate-400"><tr>{["Location", "Swapped", "Operational units", "Warehouse status", "Actual count"].map((heading) => <th key={heading} className="px-4 py-3 font-medium">{heading}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-slate-800">{history.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{formatDateTime(load.swapped_at)}</td><td className="px-4 py-4">{displayUnits(load.operational_units)}</td><td className="px-4 py-4">{titleCase(load.status)}</td><td className="px-4 py-4">{load.warehouse_actual_count ?? "Pending"}</td></tr>)}</tbody>
+                  <thead className="bg-[#F8FAF8] text-[#6B756F]"><tr>{["Location", "Swapped", "Operational units", "Warehouse status", "Actual count"].map((heading) => <th key={heading} className="px-4 py-3 font-medium">{heading}</th>)}</tr></thead>
+                  <tbody className="divide-y divide-[#DDE5DF]">{history.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{formatDateTime(load.swapped_at)}</td><td className="px-4 py-4">{displayUnits(load.operational_units)}</td><td className="px-4 py-4">{titleCase(load.status)}</td><td className="px-4 py-4">{load.warehouse_actual_count ?? "Pending"}</td></tr>)}</tbody>
                 </table>
+                </div>
               </div>
             )}
           </section>
@@ -219,11 +218,13 @@ export function DriverRoutesPage() {
 }
 
 function RouteSection({
+  id,
   title,
   loading,
   empty,
   children,
 }: {
+  id: string;
   title: string;
   loading: boolean;
   empty: string;
@@ -232,12 +233,12 @@ function RouteSection({
   const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children);
 
   return (
-    <section className="mt-8">
+    <section id={id} className="mt-10 scroll-mt-6">
       <h2 className="text-2xl font-semibold">{title}</h2>
       {loading ? (
-        <p className="mt-4 text-slate-400">Loading routes...</p>
+        <p role="status" className="empty-panel mt-4">Loading routes...</p>
       ) : !hasChildren ? (
-        <p className="mt-4 rounded-xl border border-dashed border-slate-700 p-6 text-slate-400">
+        <p className="empty-panel mt-4">
           {empty}
         </p>
       ) : (
@@ -255,13 +256,14 @@ function RouteCard({
   children?: React.ReactNode;
 }) {
   return (
-    <article className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-      <h3 className="text-xl font-semibold">{load.location?.name}</h3>
+    <article className="panel p-5 sm:p-6">
+      <p className="eyebrow">{load.location?.route_type === "dedicated" ? "Dedicated route" : "Open route"} · Load #{load.id}</p>
+      <h3 className="mt-1 text-xl font-semibold">{load.location?.name}</h3>
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <OperationalBadge units={load.operational_units} />
         <LoadProgress units={load.operational_units} />
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+      <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-[#DDE5DF] pt-4 text-sm">
         <RouteDetail label="Route type" value={load.location?.route_type === "dedicated" ? "Dedicated" : "Open"} />
         <RouteDetail label="Load status" value={trailerStatusLabel(trailerStatusForUnits(load.operational_units))} />
         <RouteDetail label="Started" value={formatDateTime(load.started_at)} />
@@ -276,13 +278,13 @@ function RouteCard({
 }
 
 function SummaryCard({ label, count, loading }: { label: string; count: number; loading: boolean }) {
-  return <article className="rounded-2xl border border-slate-800 bg-slate-900 p-5"><p className="text-sm text-slate-400">{label}</p><p className="mt-2 text-3xl font-semibold">{loading ? "—" : count}</p></article>;
+  return <article className="panel p-5"><p className="text-sm text-[#6B756F]">{label}</p><p className="mt-2 text-3xl font-semibold">{loading ? "—" : count}</p></article>;
 }
 
 function RouteDetail({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-slate-500">{label}</dt>
+      <dt className="detail-label">{label}</dt>
       <dd className="mt-1 font-medium">{value}</dd>
     </div>
   );

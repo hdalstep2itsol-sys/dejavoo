@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { History, ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getAdminLoadHistory } from "@/dashboards/api";
 import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
 import type { LoadHistoryData } from "@/dashboards/types";
 import { requestErrorMessage } from "@/locations/errors";
 import type { TrailerLoadStatus } from "@/trailer-loads/types";
+import "@/design/operations-theme.css";
 
 const empty: LoadHistoryData = { loads: [], locations: [] };
 
@@ -16,14 +18,25 @@ export default function AdminLoadHistoryPage() {
   const [status, setStatus] = useState<Exclude<TrailerLoadStatus, "active"> | "">("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  useEffect(() => { let cancelled = false; void getAdminLoadHistory({ locationId, status }).then((result) => { if (!cancelled) { setData(result); setError(""); } }).catch((caught) => { if (!cancelled) setError(requestErrorMessage(caught)); }).finally(() => { if (!cancelled) setLoading(false); }); return () => { cancelled = true; }; }, [locationId, status]);
+  useEffect(() => {
+    let cancelled = false;
+    void getAdminLoadHistory({ locationId, status }).then((result) => { if (!cancelled) { setData(result); setError(""); } }).catch((caught) => { if (!cancelled) setError(requestErrorMessage(caught)); }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [locationId, status]);
 
   return (
-    <main className="min-h-screen px-4 py-8 sm:px-6 lg:px-8"><div className="mx-auto max-w-7xl">
-      <h1 className="text-3xl font-semibold">Load History</h1><p className="mt-2 text-slate-400">Closed loads across all locations. Variance is actual count minus operational units.</p>
-      <div className="mt-6 flex flex-wrap gap-3"><select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"><option value="">All locations</option>{data.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select><select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"><option value="">All historical statuses</option><option value="pending_warehouse_count">Pending warehouse count</option><option value="completed">Completed</option></select></div>
-      {error && <p role="alert" className="mt-5 rounded-lg bg-red-950 px-4 py-3 text-red-200">{error}</p>}
-      <section className="mt-6 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">{loading ? <p className="p-8 text-center text-slate-400">Loading history...</p> : data.loads.length === 0 ? <p className="p-8 text-center text-slate-400">No historical loads match these filters.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[1200px] text-left text-sm"><thead className="bg-slate-950/60 text-slate-400"><tr>{["Location", "Status", "Started", "Swapped", "Driver", "Calculated", "Adjustments", "Operational", "Actual", "Variance", ""].map((heading) => <th key={heading} className="px-4 py-3 font-medium">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-800">{data.loads.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{titleCase(load.status)}</td><td className="px-4 py-4">{formatDateTime(load.started_at)}</td><td className="px-4 py-4">{formatDateTime(load.swapped_at)}</td><td className="px-4 py-4">{load.swapped_by?.name ?? load.committed_driver?.name ?? "Not recorded"}</td><td className="px-4 py-4">{displayUnits(load.calculated_units)}</td><td className="px-4 py-4">{displayUnits(load.manual_adjustment_units)}</td><td className="px-4 py-4">{displayUnits(load.operational_units)}</td><td className="px-4 py-4">{load.warehouse_actual_count ?? "Pending"}</td><td className="px-4 py-4">{load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</td><td className="px-4 py-4"><Link href={`/admin/locations/${load.location_id}`} className="font-semibold text-cyan-300">Details</Link></td></tr>)}</tbody></table></div>}</section>
+    <main className="operations-theme min-h-screen px-5 py-8 sm:px-8 lg:px-10"><div className="mx-auto max-w-[1500px]">
+      <p className="eyebrow">Operations / archive</p><h1 className="page-title">Load History</h1><p className="page-description">Closed trailer cycles across locations. Variance is actual count minus operational units.</p>
+      <div className="panel mt-7 flex flex-wrap items-end gap-3 p-4 sm:p-5"><label className="filter-label">Location<select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="field min-w-48"><option value="">All locations</option>{data.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label><label className="filter-label">Status<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="field min-w-48"><option value="">All historical statuses</option><option value="pending_warehouse_count">Pending warehouse count</option><option value="completed">Completed</option></select></label><div className="ml-auto flex items-center gap-2 text-sm text-[#6B756F]"><History className="size-4 text-[#356B45]" />{data.loads.length} loads shown</div></div>
+      {error && <p role="alert" className="error-banner">{error}</p>}
+      <section className="panel mt-6 overflow-hidden" aria-label="Historical loads">
+        {loading ? <p role="status" className="p-8 text-center text-[#6B756F]">Loading history…</p> : data.loads.length === 0 ? <p className="p-8 text-center text-[#6B756F]">No historical loads match these filters.</p> : <>
+          <div className="grid gap-3 p-4 lg:hidden">{data.loads.map((load) => <article key={load.id} className="rounded-xl border border-[#DDE5DF] p-4"><div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{load.location?.name}</h2><p className="mt-1 text-xs text-[#6B756F]">Load #{load.id} · {formatDateTime(load.swapped_at)}</p></div><HistoryStatus status={load.status} /></div><dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="detail-label">Driver</dt><dd>{load.swapped_by?.name ?? load.committed_driver?.name ?? "Not recorded"}</dd></div><div><dt className="detail-label">Units / actual</dt><dd className="font-semibold">{displayUnits(load.operational_units)} / {load.warehouse_actual_count ?? "Pending"}</dd></div><div><dt className="detail-label">Started</dt><dd>{formatDateTime(load.started_at)}</dd></div><div><dt className="detail-label">Variance</dt><dd>{load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</dd></div></dl><Link href={`/admin/locations/${load.location_id}`} className="mt-4 inline-flex items-center gap-1 font-semibold text-[#356B45]">Location detail <ArrowRight className="size-4" /></Link></article>)}</div>
+          <div className="hidden overflow-x-auto lg:block"><table className="data-table min-w-[1180px]"><thead><tr>{["Location / load", "Status", "Started", "Swapped", "Driver", "Calculated", "Adjustments", "Operational", "Actual", "Variance", ""].map((heading) => <th key={heading}>{heading}</th>)}</tr></thead><tbody>{data.loads.map((load) => <tr key={load.id}><td><span className="font-semibold">{load.location?.name}</span><span className="block text-xs text-[#6B756F]">Load #{load.id}</span></td><td><HistoryStatus status={load.status} /></td><td>{formatDateTime(load.started_at)}</td><td>{formatDateTime(load.swapped_at)}</td><td>{load.swapped_by?.name ?? load.committed_driver?.name ?? "Not recorded"}</td><td>{displayUnits(load.calculated_units)}</td><td>{displayUnits(load.manual_adjustment_units)}</td><td className="font-semibold">{displayUnits(load.operational_units)}</td><td>{load.warehouse_actual_count ?? "Pending"}</td><td>{load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</td><td><Link href={`/admin/locations/${load.location_id}`} className="font-semibold text-[#356B45] hover:underline">Details</Link></td></tr>)}</tbody></table></div>
+        </>}
+      </section>
     </div></main>
   );
 }
+
+function HistoryStatus({ status }: { status: TrailerLoadStatus }) { return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${status === "completed" ? "bg-[#E8F0E9] text-[#356B45]" : "bg-[#FFF4DC] text-[#9A5D09]"}`}>{titleCase(status)}</span>; }

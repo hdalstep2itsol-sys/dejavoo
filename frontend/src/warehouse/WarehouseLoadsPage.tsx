@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { ClipboardCheck, History, LogOut } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { useAuth } from "@/auth/AuthProvider";
 import { requestErrorMessage } from "@/locations/errors";
 import type { TrailerLoad } from "@/trailer-loads/types";
 import { confirmWarehouseLoad, getWarehouseDashboard } from "./api";
+import { BrandLogo } from "@/design/BrandLogo";
+import { phaseOneFont } from "@/design/phaseOneFont";
+import "@/design/operations-theme.css";
 
 function formatDateTime(value: string | null): string {
   if (!value) {
@@ -131,53 +135,46 @@ export function WarehouseLoadsPage() {
 
   return (
     <ProtectedRoute allowedRole="warehouse_staff">
-      <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
+      <main className={`operations-theme portal-theme min-h-screen px-4 pb-14 text-[#202923] sm:px-6 lg:px-8 ${phaseOneFont.className}`}>
         <div className="mx-auto max-w-5xl">
+          <header className="-mx-4 flex items-center justify-between gap-3 border-b border-[#DDE5DF] bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"><div className="flex min-w-0 items-center gap-3"><BrandLogo compact /><div className="min-w-0"><p className="truncate text-sm font-bold">Spring Back Logistics Hub</p><p className="text-xs text-[#6B756F]">Warehouse portal</p></div></div><button type="button" disabled={loggingOut} onClick={handleLogout} className="secondary-button shrink-0" aria-label="Sign out"><LogOut className="size-4" /><span className="hidden sm:inline">{loggingOut ? "Signing out…" : "Sign out"}</span></button></header>
+          <nav aria-label="Warehouse sections" className="-mx-4 flex gap-2 overflow-x-auto border-b border-[#DDE5DF] bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"><a href="#pending-counts" className="secondary-button shrink-0"><ClipboardCheck className="size-4" />Pending counts</a><a href="#recent-history" className="secondary-button shrink-0"><History className="size-4" />Recent history</a></nav>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-400">
-                Spring Back Logistics Hub · Warehouse workflow
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold">Awaiting Warehouse Count</h1>
-              <p className="mt-2 text-slate-400">Signed in as {user?.name}</p>
+              <p className="eyebrow mt-8">Unloading workflow</p>
+              <h1 className="page-title">Awaiting Warehouse Count</h1>
+              <p className="page-description">Signed in as {user?.name}. Review each swapped load and record its actual count.</p>
             </div>
-            <button
-              type="button"
-              disabled={loggingOut}
-              onClick={handleLogout}
-              className="rounded-lg border border-slate-700 px-4 py-2.5 font-semibold disabled:opacity-60"
-            >
-              {loggingOut ? "Signing out..." : "Sign out"}
-            </button>
           </div>
 
           {error && (
-            <p role="alert" className="mt-6 rounded-lg bg-red-950 px-4 py-3 text-red-200">
+            <p role="alert" className="error-banner">
               {error}
             </p>
           )}
           {success && (
-            <p role="status" className="mt-6 rounded-lg bg-emerald-950 px-4 py-3 text-emerald-200">
+            <p role="status" className="success-banner">
               {success}
             </p>
           )}
 
-          <section className="mt-7 max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-5">
-            <p className="text-sm text-slate-400">Awaiting Warehouse Count</p>
+          <section className="panel mt-7 max-w-sm p-5">
+            <p className="text-sm text-[#6B756F]">Awaiting Warehouse Count</p>
             <p className="mt-2 text-3xl font-semibold">{loading ? "—" : pendingCount}</p>
           </section>
 
-          <section className="mt-8 grid gap-4">
+          <section id="pending-counts" className="mt-10 grid scroll-mt-6 gap-4" aria-label="Pending counts">
             {loading ? (
-              <p className="text-slate-400">Loading pending loads...</p>
+              <p role="status" className="empty-panel">Loading pending loads...</p>
             ) : loads.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-slate-400">
+              <p className="empty-panel">
                 No loads are awaiting warehouse count.
               </p>
             ) : (
               loads.map((load) => (
-                <article key={load.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-                  <h2 className="text-xl font-semibold">{load.location?.name}</h2>
+                <article key={load.id} className="panel p-5 sm:p-6">
+                  <p className="eyebrow">Pending confirmation · Load #{load.id}</p><h2 className="mt-1 text-xl font-semibold">{load.location?.name}</h2>
+                  <div className="mt-4 rounded-xl bg-[#E8F0E9] p-4"><p className="text-xs font-semibold text-[#356B45]">Estimated operational units</p><p className="mt-1 text-3xl font-semibold text-[#202923]">{displayUnits(load.operational_units)}</p><p className="mt-1 text-xs text-[#6B756F]">Enter the actual unloaded count separately.</p></div>
                   <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                     <LoadDetail
                       label="Driver who swapped"
@@ -200,7 +197,7 @@ export function WarehouseLoadsPage() {
                   </dl>
 
                   {selectedLoadId === load.id ? (
-                    <form onSubmit={confirm} className="mt-5 max-w-xl rounded-xl border border-slate-700 p-4">
+                    <form onSubmit={confirm} className="mt-5 max-w-xl rounded-xl border border-[#DDE5DF] bg-[#F8FAF8] p-4 sm:p-5">
                       <label className="grid gap-2 text-sm font-medium">
                         Actual unloaded mattress count
                         <input
@@ -210,7 +207,7 @@ export function WarehouseLoadsPage() {
                           step="1"
                           value={actualCount}
                           onChange={(event) => setActualCount(event.target.value)}
-                          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+                          className="field w-full"
                         />
                       </label>
                       <label className="mt-4 grid gap-2 text-sm font-medium">
@@ -220,14 +217,14 @@ export function WarehouseLoadsPage() {
                           rows={4}
                           value={notes}
                           onChange={(event) => setNotes(event.target.value)}
-                          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+                          className="field w-full"
                         />
                       </label>
                       <div className="mt-4 flex flex-wrap gap-3">
                         <button
                           type="submit"
                           disabled={confirming || actualCount === ""}
-                          className="rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 disabled:opacity-60"
+                          className="primary-button min-h-12 w-full sm:w-auto"
                         >
                           {confirming ? "Confirming..." : "Confirm warehouse count"}
                         </button>
@@ -235,7 +232,7 @@ export function WarehouseLoadsPage() {
                           type="button"
                           disabled={confirming}
                           onClick={() => setSelectedLoadId(null)}
-                          className="rounded-lg border border-slate-700 px-4 py-2.5 font-semibold disabled:opacity-60"
+                          className="secondary-button min-h-12 w-full sm:w-auto"
                         >
                           Cancel
                         </button>
@@ -245,7 +242,7 @@ export function WarehouseLoadsPage() {
                     <button
                       type="button"
                       onClick={() => openConfirmation(load.id)}
-                      className="mt-5 rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950"
+                      className="primary-button mt-5 min-h-12 w-full sm:w-auto"
                     >
                       Enter actual count
                     </button>
@@ -255,18 +252,21 @@ export function WarehouseLoadsPage() {
             )}
           </section>
 
-          <section className="mt-8">
+          <section id="recent-history" className="mt-10 scroll-mt-6">
             <h2 className="text-2xl font-semibold">Recently Confirmed by Me</h2>
             {loading ? (
-              <p className="mt-4 text-slate-400">Loading recent confirmations...</p>
+              <p role="status" className="empty-panel mt-4">Loading recent confirmations...</p>
             ) : recentConfirmed.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-slate-700 p-6 text-slate-400">No recent confirmations.</p>
+              <p className="empty-panel mt-4">No recent confirmations.</p>
             ) : (
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
+              <div className="mt-4">
+                <div className="grid gap-3 md:hidden">{recentConfirmed.map((load) => <article key={load.id} className="panel p-4"><h3 className="font-semibold">{load.location?.name}</h3><p className="mt-1 text-xs text-[#6B756F]">Confirmed {formatDateTime(load.warehouse_confirmed_at)}</p><dl className="mt-3 grid grid-cols-3 gap-3 text-sm"><LoadDetail label="Calculated" value={displayUnits(load.calculated_units)} /><LoadDetail label="Actual" value={String(load.warehouse_actual_count ?? "—")} /><LoadDetail label="Variance" value={load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)} /></dl>{load.warehouse_notes && <p className="mt-3 border-t border-[#DDE5DF] pt-3 text-sm text-[#53635A]">{load.warehouse_notes}</p>}</article>)}</div>
+                <div className="panel hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[900px] text-left text-sm">
-                  <thead className="bg-slate-950/60 text-slate-400"><tr><th className="px-4 py-3 font-medium">Location</th><th className="px-4 py-3 font-medium">Calculated units</th><th className="px-4 py-3 font-medium">Actual count</th><th className="px-4 py-3 font-medium">Variance</th><th className="px-4 py-3 font-medium">Notes</th><th className="px-4 py-3 font-medium">Confirmed at</th></tr></thead>
-                  <tbody className="divide-y divide-slate-800">{recentConfirmed.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{displayUnits(load.calculated_units)}</td><td className="px-4 py-4">{load.warehouse_actual_count}</td><td className="px-4 py-4">{load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</td><td className="max-w-xs whitespace-normal px-4 py-4">{load.warehouse_notes ?? "—"}</td><td className="px-4 py-4">{formatDateTime(load.warehouse_confirmed_at)}</td></tr>)}</tbody>
+                  <thead className="bg-[#F8FAF8] text-[#6B756F]"><tr><th className="px-4 py-3 font-medium">Location</th><th className="px-4 py-3 font-medium">Calculated units</th><th className="px-4 py-3 font-medium">Actual count</th><th className="px-4 py-3 font-medium">Variance</th><th className="px-4 py-3 font-medium">Notes</th><th className="px-4 py-3 font-medium">Confirmed at</th></tr></thead>
+                  <tbody className="divide-y divide-[#DDE5DF]">{recentConfirmed.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{displayUnits(load.calculated_units)}</td><td className="px-4 py-4">{load.warehouse_actual_count}</td><td className="px-4 py-4">{load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</td><td className="max-w-xs whitespace-normal px-4 py-4">{load.warehouse_notes ?? "—"}</td><td className="px-4 py-4">{formatDateTime(load.warehouse_confirmed_at)}</td></tr>)}</tbody>
                 </table>
+                </div>
               </div>
             )}
           </section>
@@ -279,7 +279,7 @@ export function WarehouseLoadsPage() {
 function LoadDetail({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-slate-500">{label}</dt>
+      <dt className="detail-label">{label}</dt>
       <dd className="mt-1 font-medium">{value}</dd>
     </div>
   );
