@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Plus, Users, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { roleLabel } from "@/auth/types";
@@ -8,6 +8,7 @@ import { requestErrorMessage } from "@/locations/errors";
 import { createUser, listUsers, setUserActive, updateUser } from "./api";
 import { UserForm } from "./UserForm";
 import type { CreateUserInput, ManagedUser, UpdateUserInput } from "./types";
+import "@/design/phase-four.css";
 
 export function UsersPage() {
   const [users, setUsers] = useState<ManagedUser[]>([]);
@@ -15,6 +16,7 @@ export function UsersPage() {
   const [adding, setAdding] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmUser, setConfirmUser] = useState<ManagedUser | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -68,6 +70,7 @@ export function UsersPage() {
     setError("");
     try {
       replaceUser(await setUserActive(user.id, !user.is_active));
+      setConfirmUser(null);
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -77,35 +80,31 @@ export function UsersPage() {
 
   return (
     <ProtectedRoute allowedRole="owner_admin">
-      <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl">
-          <Link href="/admin" className="text-sm text-cyan-400 hover:text-cyan-300">
-            &larr; Admin home
-          </Link>
-          <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+      <main className="phase-four min-h-screen px-5 py-8 sm:px-8 lg:px-10">
+        <div className="mx-auto max-w-[1500px]">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-400">
-                Owner/Admin
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold">Users</h1>
-              <p className="mt-2 text-slate-400">Manage access without deleting historical records.</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#356B45]">Administration / access</p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight">Users</h1>
+              <p className="mt-2 text-sm text-[#6B756F]">Manage staff access without deleting historical records.</p>
             </div>
             <button
               type="button"
               onClick={() => { setEditing(null); setAdding(true); setError(""); }}
-              className="rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 hover:bg-cyan-300"
+              className="phase-four-primary"
             >
-              Add user
+              <Plus className="size-4" />Add user
             </button>
           </div>
 
           {error && (
-            <p role="alert" className="mt-6 rounded-lg bg-red-950 px-4 py-3 text-red-200">{error}</p>
+            <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
           )}
 
           {(adding || editing) && (
-            <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <section className="phase-four-panel mt-6 p-5 sm:p-7">
               <h2 className="mb-5 text-xl font-semibold">{editing ? "Edit user" : "Add user"}</h2>
+              <p className="mb-5 text-sm text-[#6B756F]">{editing ? "Update identity, role or password. Leave the password empty to keep it unchanged." : "Create a staff account. The welcome email does not include its password."}</p>
               <UserForm
                 key={editing?.id ?? "new"}
                 user={editing ?? undefined}
@@ -116,15 +115,18 @@ export function UsersPage() {
             </section>
           )}
 
-          <section className="mt-6 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+          <section className="phase-four-panel mt-6 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#DDE5DF] px-5 py-4"><div><h2 className="font-semibold">Staff directory</h2><p className="mt-1 text-sm text-[#6B756F]">{loading ? "Loading…" : `${users.length} accounts · ${users.filter((user) => user.is_active).length} active`}</p></div><Users className="size-5 text-[#356B45]" /></div>
             {loading ? (
-              <p className="p-6 text-slate-400">Loading users...</p>
+              <p role="status" className="p-8 text-center text-[#6B756F]">Loading users…</p>
             ) : users.length === 0 ? (
-              <p className="p-6 text-slate-400">No users found.</p>
+              <p className="p-8 text-center text-[#6B756F]">No users found.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="bg-slate-800/70 text-slate-300">
+              <>
+              <div className="grid gap-3 p-4 md:hidden">{users.map((user) => <article key={user.id} className="rounded-xl border border-[#DDE5DF] p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold">{user.name}</h3><p className="mt-1 break-all text-sm text-[#6B756F]">{user.email}</p></div><UserStatus active={user.is_active} /></div><p className="mt-3 text-sm">{roleLabel[user.role]}</p><div className="mt-4 flex flex-wrap gap-2 border-t border-[#DDE5DF] pt-4"><button type="button" onClick={() => { setAdding(false); setEditing(user); setError(""); }} className="phase-four-secondary"><Pencil className="size-4" />Edit</button><button type="button" disabled={saving} onClick={() => setConfirmUser(user)} className="phase-four-secondary">{user.is_active ? "Deactivate" : "Activate"}</button></div></article>)}</div>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="phase-four-table min-w-[720px]">
+                  <thead>
                     <tr>
                       <th className="px-4 py-3 font-medium">Name</th>
                       <th className="px-4 py-3 font-medium">Email</th>
@@ -133,35 +135,29 @@ export function UsersPage() {
                       <th className="px-4 py-3 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800">
+                  <tbody>
                     {users.map((user) => (
                       <tr key={user.id}>
                         <td className="px-4 py-4 font-medium text-white">{user.name}</td>
                         <td className="px-4 py-4 text-slate-300">{user.email}</td>
                         <td className="px-4 py-4 text-slate-300">{roleLabel[user.role]}</td>
                         <td className="px-4 py-4">
-                          <span className={user.is_active ? "text-emerald-300" : "text-slate-400"}>
-                            {user.is_active ? "Active" : "Inactive"}
-                          </span>
+                          <UserStatus active={user.is_active} />
                         </td>
                         <td className="px-4 py-4">
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => { setAdding(false); setEditing(user); setError(""); }}
-                              className="rounded-lg border border-slate-700 px-3 py-2 font-semibold hover:bg-slate-800"
+                              className="phase-four-secondary"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               disabled={saving}
-                              onClick={() => void toggleStatus(user)}
-                              className={`rounded-lg px-3 py-2 font-semibold disabled:opacity-60 ${
-                                user.is_active
-                                  ? "border border-red-900 text-red-300 hover:bg-red-950"
-                                  : "border border-emerald-800 text-emerald-300 hover:bg-emerald-950"
-                              }`}
+                              onClick={() => setConfirmUser(user)}
+                              className="phase-four-secondary"
                             >
                               {user.is_active ? "Deactivate" : "Activate"}
                             </button>
@@ -172,10 +168,14 @@ export function UsersPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </section>
         </div>
+        {confirmUser && <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#192D25]/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmUser(null); }}><div role="alertdialog" aria-modal="true" aria-labelledby="user-status-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><h2 id="user-status-title" className="text-xl font-semibold">{confirmUser.is_active ? "Deactivate" : "Activate"} {confirmUser.name}?</h2><p className="mt-3 text-sm leading-6 text-[#6B756F]">{confirmUser.is_active ? "This user will lose access. Historical assignments will remain recorded." : "This user will be able to sign in again."}</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setConfirmUser(null)} className="phase-four-secondary">Cancel</button><button type="button" disabled={saving} onClick={() => void toggleStatus(confirmUser)} className="phase-four-primary">{saving ? "Saving…" : "Confirm"}</button></div></div></div>}
       </main>
     </ProtectedRoute>
   );
 }
+
+function UserStatus({ active }: { active: boolean }) { return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${active ? "bg-[#E8F0E9] text-[#356B45]" : "bg-[#EEF1EF] text-[#6B756F]"}`}>{active ? "Active" : "Inactive"}</span>; }

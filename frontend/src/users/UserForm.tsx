@@ -44,7 +44,7 @@ export function UserForm({
             maxLength={255}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+            className="phase-four-field"
           />
         </label>
         <label className="grid gap-2 text-sm font-medium">
@@ -55,7 +55,7 @@ export function UserForm({
             maxLength={255}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+            className="phase-four-field"
           />
         </label>
       </div>
@@ -65,7 +65,7 @@ export function UserForm({
         <select
           value={role}
           onChange={(event) => setRole(event.target.value as UserRole)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+          className="phase-four-field"
         >
           {roles.map((value) => (
             <option key={value} value={value}>{roleLabel[value]}</option>
@@ -84,7 +84,7 @@ export function UserForm({
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+              className="phase-four-field"
             />
             <span className="text-xs font-normal text-slate-400">
               At least 12 characters with upper/lowercase letters, a number, and a symbol.
@@ -111,7 +111,7 @@ export function UserForm({
             autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+            className="phase-four-field"
           />
           <span className="text-xs font-normal text-slate-400">
             Leave blank to keep the current password. New passwords require at least 12 characters with upper/lowercase letters, a number, and a symbol.
@@ -123,14 +123,14 @@ export function UserForm({
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-60"
+          className="phase-four-primary"
         >
           {submitting ? "Saving..." : user ? "Save user" : "Add user"}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-slate-700 px-4 py-2.5 font-semibold text-slate-200 hover:bg-slate-800"
+          className="phase-four-secondary"
         >
           Cancel
         </button>

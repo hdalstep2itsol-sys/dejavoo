@@ -1,0 +1,38 @@
+/* Phase 4 is scoped to the three remaining admin areas. Other screens retain their styles. */
+.phase-four { background: #f5f7f5; color: #202923; }
+.phase-four .bg-slate-900,
+.phase-four .bg-slate-800\/70 { background: #fff; }
+.phase-four [class*="bg-slate-950"] { background: #f8faf8; }
+.phase-four .border-slate-800,
+.phase-four .border-slate-700,
+.phase-four .divide-slate-800 > :not(:last-child) { border-color: #dde5df; }
+.phase-four .text-white,
+.phase-four .text-slate-100,
+.phase-four .text-slate-200 { color: #202923; }
+.phase-four .text-slate-300,
+.phase-four .text-slate-400,
+.phase-four .text-slate-500 { color: #6b756f; }
+.phase-four .text-cyan-300,
+.phase-four .text-cyan-400 { color: #356b45; }
+.phase-four .bg-cyan-400 { background: #356b45; color: #fff; }
+.phase-four .bg-emerald-950 { background: #e8f0e9; }
+.phase-four .text-emerald-300 { color: #356b45; }
+.phase-four .bg-amber-950 { background: #fff4dc; }
+.phase-four .text-amber-300 { color: #9a5d09; }
+.phase-four .bg-red-950 { background: #fdeaea; }
+.phase-four .text-red-200,
+.phase-four .text-red-300 { color: #a63f3f; }
+.phase-four :is(input, select, textarea) { border-color: #dde5df; background: #fff; color: #202923; }
+.phase-four :is(input, select, textarea):focus-visible { outline: 2px solid #356b45; outline-offset: 2px; }
+.phase-four .phase-four-panel { border: 1px solid #dde5df; border-radius: 1rem; background: #fff; box-shadow: 0 4px 20px rgb(25 45 37 / 3.5%); }
+.phase-four .phase-four-field, .phase-four .field { min-height: 2.75rem; width: 100%; border: 1px solid #dde5df; border-radius: .7rem; background: #fff; padding: .6rem .8rem; color: #202923; font-size: .88rem; }
+.phase-four .phase-four-primary { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .4rem; border-radius: .7rem; background: #356b45; padding: .6rem 1rem; color: #fff; font-size: .88rem; font-weight: 700; }
+.phase-four .phase-four-primary:hover { background: #285638; }
+.phase-four .phase-four-secondary { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .4rem; border: 1px solid #dde5df; border-radius: .7rem; background: #fff; padding: .6rem 1rem; color: #356b45; font-size: .88rem; font-weight: 700; }
+.phase-four .phase-four-secondary:hover { background: #f5f7f5; }
+.phase-four button:disabled { cursor: not-allowed; opacity: .55; }
+.phase-four .phase-four-table { width: 100%; text-align: left; font-size: .85rem; }
+.phase-four .phase-four-table thead { background: #f8faf8; color: #6b756f; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+.phase-four .phase-four-table th, .phase-four .phase-four-table td { padding: .9rem 1rem; }
+.phase-four .phase-four-table tbody tr { border-top: 1px solid #dde5df; }
+.phase-four .phase-four-table tbody tr:hover { background: #fafcfa; }

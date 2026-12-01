@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { Download, Activity, CreditCard, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { requestErrorMessage } from "@/locations/errors";
 import { downloadTransactionReport, getTransactionReport, queryString } from "./api";
 import type { TransactionFilters, TransactionReportResponse, TransactionRow } from "./types";
+import "@/design/phase-four.css";
 
 function filtersFromUrl(params: URLSearchParams): TransactionFilters {
   return {
@@ -42,7 +44,7 @@ function shortened(value: string | null): string {
   return value.length > 23 ? `${value.slice(0, 10)}…${value.slice(-8)}` : value;
 }
 
-const inputClass = "mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none";
+const inputClass = "phase-four-field mt-1";
 
 export function TransactionReportsPage() {
   const router = useRouter();
@@ -96,33 +98,32 @@ export function TransactionReportsPage() {
   const summary = report?.summary;
   const context = queryString(filters, page);
   return (
-    <main className="min-h-screen px-4 py-7 sm:px-6 lg:px-8">
+    <main className="phase-four min-h-screen px-5 py-8 sm:px-8 lg:px-10">
       <div className="mx-auto max-w-[1500px] space-y-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Operations / Payments</p>
-            <h1 className="mt-1 text-3xl font-semibold">Transaction Reports</h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-400">Follow each payment from the Dejavoo FEED through processing. Additional-detail updates are shown separately from new payments.</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#356B45]">Operations / payments</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Transaction Reports</h1>
+            <p className="mt-2 max-w-2xl text-sm text-[#6B756F]">Review payments and delivery issues. Supplementary Dejavoo updates do not create another payment.</p>
           </div>
-          <button type="button" onClick={exportCsv} disabled={exporting || loading} className="rounded-lg border border-cyan-700 px-4 py-2.5 text-sm font-semibold text-cyan-300 hover:bg-cyan-950 disabled:opacity-50">{exporting ? "Preparing CSV…" : "Export filtered CSV"}</button>
+          <button type="button" onClick={exportCsv} disabled={exporting || loading} className="phase-four-secondary"><Download className="size-4" />{exporting ? "Preparing CSV…" : "Export filtered CSV"}</button>
         </header>
 
-        {summary && <section aria-label="Report summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {summary && <section aria-label="Report summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            ["Processed payments", summary.successfully_processed_transactions, "Unique successful new transactions"],
-            ["Net normalized amount", `$${summary.net_processed_amount}`, "Sales minus refunds and voids"],
-            ["Supplementary updates", summary.ignored_updates + summary.linked_updates, "Ignored updates and historical linked updates; no new payments"],
-            ["Conflicts / failures", summary.conflicts + summary.failed_rejected_requests, "Event conflicts and rejected records"],
-            ["Deliveries", summary.recorded_delivery_attempts, "Includes recorded retries"],
-          ].map(([label, value, note]) => <div key={label} className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-2 text-2xl font-semibold text-white">{value}</p><p className="mt-1 text-xs text-slate-500">{note}</p></div>)}
+            { label: "Total Transactions", value: summary.total_transactions, note: "Distinct provider transaction IDs", icon: CreditCard },
+            { label: "Processed Payments", value: summary.successfully_processed_transactions, note: "Unique successfully processed new payments", icon: CheckCircle2 },
+            { label: "Failed / Rejected Deliveries", value: summary.failed_rejected_requests, note: "Requests, not unique transactions", icon: AlertTriangle },
+            { label: "Issues to Review", value: summary.conflicts + summary.failed_rejected_requests, note: "Conflicts plus failed or rejected records", icon: Activity },
+          ].map(({ label, value, note, icon: Icon }) => <div key={label} className="phase-four-panel p-5"><span className="inline-flex rounded-xl bg-[#E8F0E9] p-2 text-[#356B45]"><Icon className="size-5" /></span><p className="mt-4 text-sm text-[#6B756F]">{label}</p><p className="mt-1 text-3xl font-semibold">{value}</p><p className="mt-1 text-xs text-[#6B756F]">{note}</p></div>)}
         </section>}
 
-        {summary && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 px-5 py-4" aria-label="FEED health">
+        {summary && <section className="phase-four-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4" aria-label="FEED health">
           <div><p className="text-sm font-semibold">FEED health <span className={summary.feed_health === "warning" ? "text-amber-300" : "text-emerald-300"}>{summary.feed_health.replaceAll("_", " ")}</span></p><p className="mt-1 text-xs text-slate-400">Last processed: {summary.last_processed_at ?? "None yet"}</p></div>
           <p className="text-xs text-slate-400">{summary.recent_failure_count} failed deliveries in the last {Math.round(summary.failure_window_seconds / 3600)} hours · live status is not filter-limited</p>
         </section>}
 
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5" aria-label="Report filters">
+        <section className="phase-four-panel p-5" aria-label="Report filters">
           <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Find records</h2><span className="text-xs text-slate-500">Tennessee time (America/Chicago)</span></div>
           <form onSubmit={apply} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <label className="text-sm text-slate-300">From<input className={inputClass} type="date" value={draft.startDate} onChange={(e) => setDraft({ ...draft, startDate: e.target.value })} /></label>
@@ -132,19 +133,20 @@ export function TransactionReportsPage() {
             <label className="text-sm text-slate-300">Status<select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })}><option value="">All statuses</option>{["processed", "ignored", "duplicate", "conflict", "failed", "rejected", "unsupported", "terminal_unknown", "terminal_inactive", "location_inactive"].map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}</select></label>
             <label className="text-sm text-slate-300">TPN / terminal<input className={inputClass} value={draft.terminal} onChange={(e) => setDraft({ ...draft, terminal: e.target.value })} placeholder="Exact identifier" /></label>
             <label className="text-sm text-slate-300 sm:col-span-2">Transaction ID / event ID / TPN<input className={inputClass} value={draft.search} onChange={(e) => setDraft({ ...draft, search: e.target.value })} placeholder="Search provider references" /></label>
-            <div className="flex gap-3 sm:col-span-2 xl:col-span-4"><button type="submit" className="rounded-lg bg-cyan-400 px-5 py-2 text-sm font-semibold text-slate-950">Apply filters</button><button type="button" onClick={clear} className="rounded-lg border border-slate-700 px-5 py-2 text-sm hover:bg-slate-800">Clear</button></div>
+            <div className="flex gap-3 sm:col-span-2 xl:col-span-4"><button type="submit" className="phase-four-primary">Apply filters</button><button type="button" onClick={clear} className="phase-four-secondary">Clear</button></div>
           </form>
         </section>
 
         {error && <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-4 text-red-200">{error}</p>}
-        <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900" aria-label="FEED records">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-5 py-4"><div><h2 className="text-lg font-semibold">Webhook activity</h2><p className="text-xs text-slate-500">New payments, additional details, and delivery errors</p></div><p className="text-sm text-slate-400">{report?.meta.total ?? 0} records</p></div>
+        <section className="phase-four-panel overflow-hidden" aria-label="FEED records">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE5DF] px-5 py-4"><div><h2 className="text-lg font-semibold">Transaction &amp; Webhook Activity</h2><p className="text-xs text-[#6B756F]">Payments, ignored updates, settlement notices and delivery issues</p></div><p className="text-sm text-[#6B756F]">{report?.meta.total ?? 0} records</p></div>
           {loading && <p role="status" className="px-5 py-8 text-slate-400">Loading records…</p>}
           {!loading && report?.data.length === 0 && <p className="px-5 py-10 text-center text-slate-400">No records match these filters.</p>}
-          {!loading && report && report.data.length > 0 && <div className="overflow-x-auto"><table className="min-w-[980px] w-full text-left text-sm"><thead className="bg-slate-950/60 text-xs uppercase tracking-wide text-slate-400"><tr>{["Received (CT)", "Location", "Transaction ID", "Event", "Amount", "Status", "Reason", ""].map((head) => <th key={head} className="px-4 py-3 font-semibold">{head}</th>)}</tr></thead><tbody>{report.data.map((row) => <tr key={`${row.kind}-${row.id}`} className="border-t border-slate-800/80 hover:bg-slate-800/50"><td className="whitespace-nowrap px-4 py-3 text-slate-300">{row.received_at ?? "—"}</td><td className="px-4 py-3">{row.location_name ?? "Unresolved"}</td><td className="px-4 py-3 font-mono text-xs" title={row.provider_transaction_id ?? undefined}>{shortened(row.provider_transaction_id)}{row.provider_transaction_id && <button type="button" aria-label="Copy transaction ID" onClick={() => void navigator.clipboard.writeText(row.provider_transaction_id!)} className="ml-2 text-cyan-300 hover:underline">Copy</button>}</td><td className="px-4 py-3">{requestLabel(row)}</td><td className="px-4 py-3">{row.request_type === "U" ? "—" : row.amount === null ? "—" : `$${row.amount}`}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.status === "processed" || row.display_status === "Update Linked" ? "bg-emerald-950 text-emerald-300" : row.status === "conflict" || row.status === "failed" || row.status === "rejected" ? "bg-amber-950 text-amber-300" : "bg-slate-800 text-slate-300"}`}>{statusLabel(row)}</span></td><td className="max-w-60 px-4 py-3 text-xs text-slate-400">{row.comparison_reason ? human(row.comparison_reason) : row.error_code ? row.explanation ?? row.error_code : "—"}</td><td className="px-4 py-3"><Link className="font-semibold text-cyan-300 hover:underline" href={`/admin/transaction-reports/${row.kind}/${row.id}${context ? `?${context}` : ""}`}>View details</Link></td></tr>)}</tbody></table></div>}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 px-5 py-4 text-sm"><p className="text-slate-400">Page {report?.meta.current_page ?? page} of {report?.meta.last_page ?? 1} · {report?.meta.total ?? 0} total</p><div className="flex gap-2"><button type="button" disabled={page <= 1 || loading} onClick={() => navigate(filters, page - 1)} className="rounded-lg border border-slate-700 px-4 py-2 disabled:opacity-40">Previous</button><button type="button" disabled={page >= (report?.meta.last_page ?? 1) || loading} onClick={() => navigate(filters, page + 1)} className="rounded-lg border border-slate-700 px-4 py-2 disabled:opacity-40">Next</button></div></div>
+          {!loading && report && report.data.length > 0 && <div className="overflow-x-auto"><table className="phase-four-table min-w-[980px]"><thead><tr>{["Received (CT)", "Location", "Transaction ID", "Event", "Amount", "Status", "Reason", ""].map((head) => <th key={head}>{head}</th>)}</tr></thead><tbody>{report.data.map((row) => <tr key={`${row.kind}-${row.id}`}><td className="whitespace-nowrap">{row.received_at ?? "—"}</td><td>{row.location_name ?? "Unresolved"}</td><td className="font-mono text-xs" title={row.provider_transaction_id ?? undefined}>{shortened(row.provider_transaction_id)}{row.provider_transaction_id && <button type="button" aria-label="Copy transaction ID" onClick={() => void navigator.clipboard.writeText(row.provider_transaction_id!)} className="ml-2 font-semibold text-[#356B45] hover:underline">Copy</button>}</td><td>{requestLabel(row)}</td><td>{row.request_type === "U" ? "—" : row.amount === null ? "—" : `$${row.amount}`}</td><td><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.status === "processed" ? "bg-[#E8F0E9] text-[#356B45]" : row.status === "ignored" || row.display_status === "Update Linked" ? "bg-[#EEF1EF] text-[#53635A]" : row.status === "conflict" || row.status === "failed" || row.status === "rejected" ? "bg-[#FFF4DC] text-[#9A5D09]" : "bg-[#EEF1EF] text-[#53635A]"}`}>{statusLabel(row)}</span></td><td className="max-w-60 text-xs text-[#6B756F]">{row.comparison_reason ? human(row.comparison_reason) : row.error_code ? row.explanation ?? row.error_code : "—"}</td><td><Link className="font-semibold text-[#356B45] hover:underline" href={`/admin/transaction-reports/${row.kind}/${row.id}${context ? `?${context}` : ""}`}>View details</Link></td></tr>)}</tbody></table></div>}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DDE5DF] px-5 py-4 text-sm"><p className="text-[#6B756F]">Page {report?.meta.current_page ?? page} of {report?.meta.last_page ?? 1} · {report?.meta.total ?? 0} total · 20 per page</p><div className="flex gap-2"><button type="button" disabled={page <= 1 || loading} onClick={() => navigate(filters, page - 1)} className="phase-four-secondary">Previous</button><button type="button" disabled={page >= (report?.meta.last_page ?? 1) || loading} onClick={() => navigate(filters, page + 1)} className="phase-four-secondary">Next</button></div></div>
         </section>
-        <p className="text-xs text-slate-500">Summary metrics follow the selected filters. Ignored U updates never create payments or add mattress units. If an update has no original new transaction, review its delivery history. Historical request bodies were not saved, so their sanitized JSON is unavailable.</p>
+        {summary && <section className="phase-four-panel p-5" aria-label="Webhook activity summary"><h2 className="text-lg font-semibold">Webhook Activity</h2><p className="mt-1 text-sm text-[#6B756F]">Technical delivery totals for the selected filters; these are not payment counts.</p><dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3"><div><dt className="text-[#6B756F]">Recorded delivery attempts</dt><dd className="mt-1 text-xl font-semibold">{summary.recorded_delivery_attempts}</dd></div><div><dt className="text-[#6B756F]">Supplementary updates</dt><dd className="mt-1 text-xl font-semibold">{summary.ignored_updates + summary.linked_updates}</dd></div><div><dt className="text-[#6B756F]">Net normalized amount</dt><dd className="mt-1 text-xl font-semibold">${summary.net_processed_amount}</dd></div></dl></section>}
+        <p className="text-xs text-[#6B756F]">Summary metrics follow the selected filters. A filter-wide mattress total is not provided by this report; use the load report for operational units. Ignored U updates never create payments or add mattress units. Historical request bodies were not saved, so their sanitized JSON is unavailable.</p>
       </div>
     </main>
   );

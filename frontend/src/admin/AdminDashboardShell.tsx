@@ -28,7 +28,7 @@ export function AdminDashboardShell({ children, userName, loggingOut, error, onL
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-  const pageTitle = pathname.startsWith("/admin/locations") ? "Locations" : pathname === "/admin/routes" ? "Routes / Assignments" : pathname === "/admin/warehouse-pending" ? "Pending Warehouse Counts" : pathname === "/admin/load-history" ? "Load History" : "Dashboard";
+  const pageTitle = pathname.startsWith("/admin/locations") ? "Locations" : pathname === "/admin/routes" ? "Routes / Assignments" : pathname === "/admin/warehouse-pending" ? "Pending Warehouse Counts" : pathname === "/admin/load-history" ? "Load History" : pathname === "/admin/reports" ? "Reports" : pathname === "/admin/users" ? "Users" : pathname.startsWith("/admin/transaction-reports") ? "Transaction Reports" : "Dashboard";
   const initials = userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "SB";
 
   return (
