@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { PhaseOneIcon, type PhaseOneIconName } from "@/design/PhaseOneIcon";
 import { phaseOneFont } from "@/design/phaseOneFont";
+import { BrandLogo } from "@/design/BrandLogo";
+import { usePathname } from "next/navigation";
 
 const navigation: Array<{ label: string; href: string; icon: PhaseOneIconName }> = [
   { label: "Dashboard", href: "/admin", icon: "dashboard" },
@@ -25,6 +27,9 @@ export function AdminDashboardShell({ children, userName, loggingOut, error, onL
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  const isLocations = pathname === "/admin/locations" || pathname.startsWith("/admin/locations/");
+  const pageTitle = isLocations ? "Locations" : "Dashboard";
   const initials = userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "SB";
 
   return (
@@ -32,7 +37,7 @@ export function AdminDashboardShell({ children, userName, loggingOut, error, onL
       {mobileOpen && <button type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-30 bg-[#192D25]/50 lg:hidden" />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-[#192D25] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${collapsed ? "lg:w-20" : "lg:w-72"} ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className={`flex min-h-20 items-center gap-3 border-b border-white/10 px-5 ${collapsed ? "lg:justify-center lg:px-3" : ""}`}>
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-xs font-bold">SB</span>
+          <BrandLogo compact />
           <div className={`min-w-0 ${collapsed ? "lg:hidden" : ""}`}>
             <p className="text-sm font-semibold leading-tight">Spring Back</p>
             <p className="mt-0.5 text-[11px] tracking-wide text-[#AEC6B4]">LOGISTICS HUB</p>
@@ -42,8 +47,8 @@ export function AdminDashboardShell({ children, userName, loggingOut, error, onL
 
         <nav aria-label="Owner administration" className="flex-1 space-y-1 overflow-y-auto px-3 py-6">
           {navigation.map(({ label, href, icon }) => (
-            <Link key={href} href={href} title={collapsed ? label : undefined} aria-current={href === "/admin" ? "page" : undefined} onClick={() => setMobileOpen(false)}
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${href === "/admin" ? "bg-[#356B45] text-white shadow-sm" : "text-[#C5D5C9] hover:bg-white/10 hover:text-white"} ${collapsed ? "lg:justify-center" : ""}`}>
+            <Link key={href} href={href} title={collapsed ? label : undefined} aria-current={(href === "/admin" ? pathname === href : pathname.startsWith(href)) ? "page" : undefined} onClick={() => setMobileOpen(false)}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${(href === "/admin" ? pathname === href : pathname.startsWith(href)) ? "bg-[#356B45] text-white shadow-sm" : "text-[#C5D5C9] hover:bg-white/10 hover:text-white"} ${collapsed ? "lg:justify-center" : ""}`}>
               <PhaseOneIcon name={icon} className="size-[19px] shrink-0" />
               <span className={collapsed ? "lg:sr-only" : ""}>{label}</span>
             </Link>
@@ -71,7 +76,7 @@ export function AdminDashboardShell({ children, userName, loggingOut, error, onL
         <header className="sticky top-0 z-20 flex min-h-20 items-center justify-between gap-4 border-b border-[#DDE5DF] bg-white/90 px-5 backdrop-blur-md sm:px-8 lg:px-10">
           <div className="flex min-w-0 items-center gap-4">
             <button type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)} className="rounded-lg border border-[#DDE5DF] p-2 text-[#356B45] lg:hidden"><PhaseOneIcon name="menu" className="size-5" /></button>
-            <div><p className="text-xs font-medium uppercase tracking-[0.15em] text-[#6B756F]">Operations</p><p className="text-base font-semibold tracking-tight sm:text-lg">Dashboard</p></div>
+            <div><p className="text-xs font-medium uppercase tracking-[0.15em] text-[#6B756F]">Operations</p><p className="text-base font-semibold tracking-tight sm:text-lg">{pageTitle}</p></div>
           </div>
           <div className="hidden items-center gap-3 sm:flex"><span className="text-right"><span className="block text-sm font-semibold">{userName}</span><span className="block text-xs text-[#6B756F]">Owner / Admin</span></span><span className="flex size-10 items-center justify-center rounded-full bg-[#E8F0E9] text-xs font-semibold text-[#356B45]">{initials}</span></div>
         </header>

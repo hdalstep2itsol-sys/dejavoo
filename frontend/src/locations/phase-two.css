@@ -1,0 +1,30 @@
+/* Scope legacy operational panels to the approved light Locations theme.
+   Other admin routes continue to use their existing presentation. */
+.phase-two-location .bg-slate-900 { background-color: #fff; }
+.phase-two-location [class*="bg-slate-950"] { background-color: #f8faf8; }
+.phase-two-location .bg-slate-800 { background-color: #eef2ef; }
+.phase-two-location .border-slate-800,
+.phase-two-location .border-slate-700 { border-color: #dde5df; }
+.phase-two-location .text-slate-100,
+.phase-two-location .text-slate-200 { color: #202923; }
+.phase-two-location .text-slate-300,
+.phase-two-location .text-slate-400,
+.phase-two-location .text-slate-500 { color: #6b756f; }
+.phase-two-location .text-cyan-300,
+.phase-two-location .text-cyan-400 { color: #356b45; }
+.phase-two-location .bg-cyan-400 { background-color: #356b45; color: #fff; }
+.phase-two-location .bg-emerald-950 { background-color: #e8f0e9; }
+.phase-two-location .text-emerald-300 { color: #356b45; }
+.phase-two-location .bg-amber-950 { background-color: #fff4dc; }
+.phase-two-location .text-amber-300 { color: #9a5d09; }
+.phase-two-location .bg-red-950 { background-color: #fdeaeb; }
+.phase-two-location .text-red-200,
+.phase-two-location .text-red-300 { color: #a63f3f; }
+.phase-two-location input,
+.phase-two-location select {
+  border-color: #dde5df;
+  border-radius: 0.75rem;
+  color: #202923;
+}
+.phase-two-location input:focus,
+.phase-two-location select:focus { border-color: #356b45; outline: 2px solid #e8f0e9; }

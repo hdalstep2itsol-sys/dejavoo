@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
@@ -16,6 +17,7 @@ import { TerminalManager } from "@/locations/TerminalManager";
 import type { DriverOption, Location, LocationInput } from "@/locations/types";
 import { TrailerLoadPanel } from "@/trailer-loads/TrailerLoadPanel";
 import { LocationPriceHistoryPanel } from "@/price-history/LocationPriceHistoryPanel";
+import "@/locations/phase-two.css";
 
 export default function LocationDetailPage() {
   const params = useParams<{ id: string }>();
@@ -23,6 +25,8 @@ export default function LocationDetailPage() {
   const [drivers, setDrivers] = useState<DriverOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [confirmStatus, setConfirmStatus] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -75,6 +79,7 @@ export default function LocationDetailPage() {
     setError("");
     try {
       setLocation(await updateLocation(location.id, input));
+      setEditing(false);
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -89,6 +94,7 @@ export default function LocationDetailPage() {
     setError("");
     try {
       setLocation(await setLocationActive(location.id, !location.is_active));
+      setConfirmStatus(false);
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -104,46 +110,58 @@ export default function LocationDetailPage() {
 
   return (
     <ProtectedRoute allowedRole="owner_admin">
-      <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-5xl">
-          <Link href="/admin/locations" className="text-sm text-cyan-400 hover:text-cyan-300">
-            ← Locations
+      <main className="phase-two-location min-h-screen px-5 pb-14 pt-8 sm:px-8 lg:px-10 lg:pt-10">
+        <div className="mx-auto max-w-[1500px]">
+          <Link href="/admin/locations" className="inline-flex items-center gap-2 text-sm font-semibold text-[#356B45] hover:underline">
+            <ArrowLeft className="size-4" /> Back to locations
           </Link>
 
           {error && (
-            <p role="alert" className="mt-6 rounded-lg bg-red-950 px-4 py-3 text-red-200">
+            <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </p>
           )}
 
           {loading ? (
-            <p className="mt-8 text-slate-400">Loading location…</p>
+            <p role="status" className="mt-8 rounded-2xl border border-[#DDE5DF] bg-white p-8 text-sm text-[#6B756F]">Loading location…</p>
           ) : !location ? (
-            <p className="mt-8 text-slate-400">Location could not be loaded.</p>
+            <p className="mt-8 rounded-2xl border border-[#DDE5DF] bg-white p-8 text-sm text-[#6B756F]">Location could not be loaded.</p>
           ) : (
-            <div className="mt-6 grid gap-8">
-              <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div className="mt-6 grid gap-6">
+              <section className="rounded-2xl border border-[#DDE5DF] bg-white p-5 shadow-sm sm:p-7">
                 <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-400">
-                      Location details
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#356B45]">
+                      Location overview
                     </p>
-                    <h1 className="mt-2 text-3xl font-semibold">{location.name}</h1>
+                    <h1 className="mt-2 text-3xl font-semibold tracking-tight">{location.name}</h1>
+                    <p className="mt-2 text-sm text-[#6B756F]">Route, pricing, thresholds and operational configuration.</p>
                   </div>
+                  <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setEditing((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-[#DDE5DF] px-4 py-2.5 text-sm font-semibold text-[#356B45] hover:bg-[#F5F7F5]"><Pencil className="size-4" />{editing ? "Close editor" : "Edit location"}</button>
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={toggleStatus}
-                    className={`rounded-lg px-4 py-2.5 font-semibold disabled:opacity-60 ${
+                    onClick={() => setConfirmStatus(true)}
+                    className={`rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-60 ${
                       location.is_active
-                        ? "border border-red-900 text-red-300 hover:bg-red-950"
-                        : "bg-emerald-400 text-slate-950 hover:bg-emerald-300"
+                        ? "border border-red-200 text-red-700 hover:bg-red-50"
+                        : "bg-[#356B45] text-white hover:bg-[#285638]"
                     }`}
                   >
                     {location.is_active ? "Deactivate location" : "Activate location"}
                   </button>
+                  </div>
                 </div>
 
+                <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Status / route</dt><dd className="mt-1 font-semibold">{location.is_active ? "Active" : "Inactive"} · {location.route_type === "open" ? "Open" : "Dedicated"}</dd></div>
+                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Assigned driver</dt><dd className="mt-1 font-semibold">{location.dedicated_driver ? `${location.dedicated_driver.name}${location.dedicated_driver.is_active ? "" : " (Inactive)"}` : "Not assigned"}</dd></div>
+                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Price / mattress</dt><dd className="mt-1 font-semibold">{new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(location.unit_price))}</dd></div>
+                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Warning / haul thresholds</dt><dd className="mt-1 font-semibold">{location.early_warning_threshold ?? "Disabled"} / {location.haul_threshold}</dd></div>
+                </dl>
+
+                {editing && <div className="mt-7 border-t border-[#DDE5DF] pt-6"><h2 className="mb-5 text-lg font-semibold">Edit configuration</h2>
                 <LocationForm
                   key={location.updated_at}
                   drivers={locationDrivers}
@@ -158,13 +176,10 @@ export default function LocationDetailPage() {
                   submitLabel="Save location"
                   submitting={saving}
                   onSubmit={save}
+                  onCancel={() => setEditing(false)}
                 />
+                </div>}
               </section>
-
-              <LocationPriceHistoryPanel
-                key={`${location.id}-${location.unit_price}-${location.updated_at}`}
-                locationId={location.id}
-              />
 
               <TrailerLoadPanel location={location} drivers={drivers} />
 
@@ -173,9 +188,23 @@ export default function LocationDetailPage() {
                 terminals={location.terminals ?? []}
                 onChanged={load}
               />
+
+              <LocationPriceHistoryPanel
+                key={`${location.id}-${location.unit_price}-${location.updated_at}`}
+                locationId={location.id}
+              />
             </div>
           )}
         </div>
+        {confirmStatus && location && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#192D25]/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmStatus(false); }}>
+            <div role="alertdialog" aria-modal="true" aria-labelledby="detail-status-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+              <h2 id="detail-status-title" className="text-xl font-semibold">{location.is_active ? "Deactivate" : "Activate"} {location.name}?</h2>
+              <p className="mt-3 text-sm leading-6 text-[#6B756F]">{location.is_active ? "The location will be inactive, but its load history and terminal mappings will remain intact." : "The location will be available for operations again."}</p>
+              <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setConfirmStatus(false)} className="rounded-xl border border-[#DDE5DF] px-4 py-2.5 text-sm font-semibold">Cancel</button><button type="button" disabled={saving} onClick={() => void toggleStatus()} className="rounded-xl bg-[#356B45] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : "Confirm"}</button></div>
+            </div>
+          </div>
+        )}
       </main>
     </ProtectedRoute>
   );

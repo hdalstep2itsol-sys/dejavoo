@@ -45,19 +45,19 @@ export function LocationForm({
 
   return (
     <form className="grid gap-5" onSubmit={handleSubmit}>
-      <label className="grid gap-2 text-sm font-medium">
+      <label className="grid gap-2 text-sm font-semibold text-[#202923]">
         Location name
         <input
           required
           maxLength={255}
           value={form.name}
           onChange={(event) => setForm({ ...form, name: event.target.value })}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+          className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
         />
       </label>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-2 text-sm font-semibold text-[#202923]">
           Price per unit
           <input
             required
@@ -66,10 +66,10 @@ export function LocationForm({
             step="0.01"
             value={form.unit_price}
             onChange={(event) => setForm({ ...form, unit_price: event.target.value })}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+            className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
           />
         </label>
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-2 text-sm font-semibold text-[#202923]">
           Haul threshold
           <input
             required
@@ -78,12 +78,12 @@ export function LocationForm({
             step="0.01"
             value={form.haul_threshold}
             onChange={(event) => setForm({ ...form, haul_threshold: event.target.value })}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+            className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
           />
         </label>
       </div>
 
-      <label className="grid gap-2 text-sm font-medium">
+      <label className="grid gap-2 text-sm font-semibold text-[#202923]">
         Early warning units (optional)
         <input
           type="number"
@@ -95,17 +95,17 @@ export function LocationForm({
             early_warning_threshold: event.target.value || null,
           })}
           placeholder="Disabled"
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+          className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
         />
-        <span className="text-xs font-normal text-slate-400">Leave blank until an early warning threshold is approved.</span>
+        <span className="text-xs font-normal text-[#6B756F]">Leave blank until an early warning threshold is approved.</span>
       </label>
 
-      <label className="grid gap-2 text-sm font-medium">
+      <label className="grid gap-2 text-sm font-semibold text-[#202923]">
         Route type
         <select
           value={form.route_type}
           onChange={(event) => setRouteType(event.target.value as LocationRouteType)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+          className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
         >
           <option value="open">Open</option>
           <option value="dedicated">Dedicated</option>
@@ -113,7 +113,7 @@ export function LocationForm({
       </label>
 
       {form.route_type === "dedicated" && (
-        <label className="grid gap-2 text-sm font-medium">
+        <label className="grid gap-2 text-sm font-semibold text-[#202923]">
           Dedicated driver
           <select
             required
@@ -124,7 +124,7 @@ export function LocationForm({
                 dedicated_driver_id: event.target.value ? Number(event.target.value) : null,
               })
             }
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+            className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
           >
             <option value="">Select a driver</option>
             {drivers.map((driver) => (
@@ -140,7 +140,7 @@ export function LocationForm({
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-60"
+          className="rounded-xl bg-[#356B45] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#285638] disabled:opacity-60"
         >
           {submitting ? "Saving…" : submitLabel}
         </button>
@@ -148,7 +148,7 @@ export function LocationForm({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-slate-700 px-4 py-2.5 font-semibold text-slate-200 hover:bg-slate-800"
+            className="rounded-xl border border-[#DDE5DF] px-5 py-3 text-sm font-semibold text-[#202923] transition hover:bg-[#F5F7F5]"
           >
             Cancel
           </button>

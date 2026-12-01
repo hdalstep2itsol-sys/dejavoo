@@ -41,7 +41,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ProtectedRoute allowedRole="owner_admin">
-      {pathname === "/admin" ? (
+      {(pathname === "/admin" || pathname === "/admin/locations" || pathname.startsWith("/admin/locations/")) ? (
         <AdminDashboardShell userName={user?.name ?? "Owner / Admin"} loggingOut={loggingOut} error={error} onLogout={() => void handleLogout()}>
           {children}
         </AdminDashboardShell>

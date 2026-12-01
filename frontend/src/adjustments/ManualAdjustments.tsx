@@ -70,9 +70,10 @@ export function ManualAdjustments({
   }
 
   return (
-    <section className="mt-6 rounded-xl border border-slate-700 p-4">
-      <h3 className="font-semibold">Manual adjustments — Load #{loadId}</h3>
-      <p className="mt-1 text-sm text-slate-400">
+    <section className="mt-7 rounded-2xl border border-[#DDE5DF] bg-[#F8FAF8] p-5 sm:p-6">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#356B45]">Manual adjustments</p>
+      <h3 className="mt-1 text-lg font-semibold">Load #{loadId}</h3>
+      <p className="mt-1 text-sm text-[#6B756F]">
         Entries are permanent. Correct mistakes with a compensating adjustment.
       </p>
 
@@ -86,7 +87,7 @@ export function ManualAdjustments({
             value={unitDelta}
             onChange={(event) => setUnitDelta(event.target.value)}
             placeholder="e.g. 1.5 or -0.25"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+            className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 outline-none focus:border-[#356B45]"
           />
         </label>
         <label className="grid gap-2 text-sm font-medium">
@@ -96,20 +97,20 @@ export function ManualAdjustments({
             maxLength={1000}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+            className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 outline-none focus:border-[#356B45]"
           />
         </label>
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 disabled:opacity-60"
+          className="rounded-xl bg-[#356B45] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
         >
           {saving ? "Adding..." : "Add adjustment"}
         </button>
       </form>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-lg bg-red-950 px-4 py-3 text-red-200">{error}</p>
+        <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
       )}
 
       {loading ? (
@@ -119,9 +120,9 @@ export function ManualAdjustments({
       ) : (
         <div className="mt-4 grid gap-3">
           {adjustments.map((adjustment) => (
-            <article key={adjustment.id} className="rounded-lg bg-slate-950/70 p-3 text-sm">
+            <article key={adjustment.id} className="rounded-xl border border-[#DDE5DF] bg-white p-4 text-sm">
               <div className="flex flex-wrap justify-between gap-2">
-                <span className="font-mono font-semibold text-cyan-300">
+                <span className="font-mono font-semibold text-[#356B45]">
                   {displayUnits(adjustment.unit_delta)} units
                 </span>
                 <span className="text-slate-500">{formatDateTime(adjustment.created_at)}</span>

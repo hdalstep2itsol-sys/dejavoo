@@ -8,6 +8,7 @@ import { roleHome } from "@/auth/types";
 import { ApiError } from "@/lib/api";
 import { PhaseOneIcon } from "@/design/PhaseOneIcon";
 import { phaseOneFont } from "@/design/phaseOneFont";
+import { BrandLogo } from "@/design/BrandLogo";
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -48,7 +49,7 @@ export default function LoginPage() {
           <div className="absolute -right-32 -top-40 h-[390px] w-[390px] rounded-full border border-white/10 bg-white/[0.03]" aria-hidden="true" />
           <div className="absolute -bottom-48 -left-28 h-[470px] w-[470px] rounded-full border border-white/10 bg-[#356B45]/25" aria-hidden="true" />
           <div className="relative flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-sm font-bold tracking-tight">SB</span>
+            <BrandLogo />
             <span className="text-sm font-semibold tracking-wide">Spring Back Logistics Hub</span>
           </div>
           <div className="relative mt-auto max-w-xl pb-2 pt-16 lg:pb-14">
