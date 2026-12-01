@@ -45,6 +45,7 @@ export type TransactionSummary = {
   total_transactions: number;
   successfully_processed_transactions: number;
   linked_updates: number;
+  ignored_updates: number;
   failed_rejected_requests: number;
   conflicts: number;
   duplicates: number;

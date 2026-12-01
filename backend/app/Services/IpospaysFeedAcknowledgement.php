@@ -67,6 +67,7 @@ class IpospaysFeedAcknowledgement
         return match ($status) {
             IpospaysFeedEventStatus::Processed,
             IpospaysFeedEventStatus::Duplicate,
+            IpospaysFeedEventStatus::Ignored,
             IpospaysFeedEventStatus::Unsupported => $this->response('accepted', $status->value, 200),
             IpospaysFeedEventStatus::TerminalUnknown,
             IpospaysFeedEventStatus::TerminalInactive,

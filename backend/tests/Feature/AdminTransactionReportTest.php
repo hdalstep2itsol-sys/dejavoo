@@ -96,6 +96,29 @@ class AdminTransactionReportTest extends TestCase
         $this->actingAs($owner)->getJson("/api/admin/transaction-reports/event/{$update->id}")
             ->assertOk()->assertJsonPath('related_original.id', $transaction->id)
             ->assertJsonPath('related_events.0.id', $event->id);
+
+        $ignored = IpospaysFeedEvent::query()->create([
+            'provider_event_id' => 'event-ignored-update', 'provider_transaction_id' => 'tx-safe-1',
+            'event_type' => 'Transaction', 'request_type' => 'U', 'status' => 'ignored',
+            'error_code' => 'supplementary_update_ignored', 'location_id' => $location->id,
+            'normalized_transaction_id' => $transaction->id, 'delivery_count' => 1, 'last_received_at' => now(),
+        ]);
+        $this->actingAs($owner)->getJson('/api/admin/transaction-reports?status=ignored')
+            ->assertOk()->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('summary.ignored_updates', 1)
+            ->assertJsonPath('summary.conflicts', 0)
+            ->assertJsonPath('summary.failed_rejected_requests', 0)
+            ->assertJsonPath('summary.successfully_processed_transactions', 0)
+            ->assertJsonPath('summary.net_processed_amount', '0')
+            ->assertJsonPath('data.0.amount', null)
+            ->assertJsonPath('data.0.units', null)
+            ->assertJsonPath('data.0.display_status', 'Ignored — supplementary update not required');
+        $this->actingAs($owner)->getJson("/api/admin/transaction-reports/event/{$ignored->id}")
+            ->assertOk()->assertJsonPath('related_original.id', $transaction->id);
+        $csv = $this->actingAs($owner)->get('/api/admin/transaction-reports/export/csv?status=ignored')
+            ->assertOk()->streamedContent();
+        $this->assertStringContainsString('event-ignored-update', $csv);
+        $this->assertStringNotContainsString('event-safe-update', $csv);
     }
 
     public function test_pre_event_auth_rejection_is_safely_recorded_and_filterable(): void

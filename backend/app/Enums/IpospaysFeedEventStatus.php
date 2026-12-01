@@ -10,6 +10,7 @@ enum IpospaysFeedEventStatus: string
     case Processed = 'processed';
     case Duplicate = 'duplicate';
     case Unsupported = 'unsupported';
+    case Ignored = 'ignored';
     case TerminalUnknown = 'terminal_unknown';
     case TerminalInactive = 'terminal_inactive';
     case LocationInactive = 'location_inactive';

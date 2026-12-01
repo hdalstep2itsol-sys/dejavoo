@@ -8,8 +8,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * A provider update is a receipt, not a new financial transaction.
- * Supplied immutable fields are compared with the original transaction;
- * receipt-only fields do not change its financial or trailer records.
+ * Supplementary details are retained as a receipt only. They never change
+ * the original financial or trailer records.
  */
 final readonly class MappedIpospaysFeedUpdate
 {
@@ -19,7 +19,7 @@ final readonly class MappedIpospaysFeedUpdate
         public ?string $tpn,
         public ?string $termId,
         public string $subEventType,
-        public NormalizedTransactionType $transactionType,
+        public ?NormalizedTransactionType $transactionType,
         public ?string $businessAmount,
         public ?string $baseAmount,
         public ?CarbonImmutable $occurredAt,
@@ -35,7 +35,7 @@ final readonly class MappedIpospaysFeedUpdate
             'request_type' => 'U',
             'tpn' => $this->tpn,
             'term_id' => $this->termId,
-            'transaction_type' => $this->transactionType->value,
+            'transaction_type' => $this->transactionType?->value,
             'business_amount' => $this->businessAmount,
             'base_amount' => $this->baseAmount,
             'occurred_at' => $this->occurredAt?->toIso8601String(),
@@ -53,7 +53,7 @@ final readonly class MappedIpospaysFeedUpdate
             'request_type' => 'U',
             'tpn' => $this->tpn,
             'term_id' => $this->termId,
-            'transaction_type' => $this->transactionType->value,
+            'transaction_type' => $this->transactionType?->value,
             'business_amount' => $this->businessAmount,
             'base_amount' => $this->baseAmount,
             'occurred_at' => $this->occurredAt,

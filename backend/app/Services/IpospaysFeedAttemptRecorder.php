@@ -2,10 +2,8 @@
 
 namespace App\Services;
 
-use App\Data\MappedIpospaysFeedUpdate;
 use App\Models\IpospaysFeedAttempt;
 use App\Models\IpospaysFeedEvent;
-use App\Models\NormalizedTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,8 +13,6 @@ class IpospaysFeedAttemptRecorder
 {
     public function __construct(
         private readonly IpospaysFeedPayloadSanitizer $sanitizer,
-        private readonly DejavooFeedV1PayloadMapper $mapper,
-        private readonly IpospaysFeedUpdateComparator $updateComparator,
     ) {}
 
     public function record(Request $request, Response $response): void
@@ -77,40 +73,8 @@ class IpospaysFeedAttemptRecorder
                 ? ['provider_transaction_id_mismatch', ['field' => 'data.transactionId', 'original' => $this->safeIdentifier($event->provider_transaction_id, 191), 'incoming' => $this->safeIdentifier($incomingId, 191)]]
                 : ['event_payload_changed', ['field' => 'FEED event payload']];
         }
-        if ($event->error_code !== 'update_transaction_conflict') {
-            return [null, null];
-        }
 
-        try {
-            $mapped = $this->mapper->map($payload);
-            if (! $mapped instanceof MappedIpospaysFeedUpdate) {
-                return [null, null];
-            }
-            $transaction = NormalizedTransaction::query()
-                ->where('source', IpospaysFeedProcessor::SOURCE)
-                ->where('external_transaction_id', $mapped->providerTransactionId)->first();
-            if ($transaction === null) {
-                return ['original_transaction_missing', null];
-            }
-            $mismatch = $this->updateComparator->mismatch($transaction, $mapped);
-            if ($mismatch !== null) {
-                foreach (['original', 'incoming'] as $key) {
-                    $mismatch[$key] = $this->safeComparisonValue($mismatch[$key]);
-                }
-            }
-
-            return [$mismatch['reason'] ?? null, $mismatch];
-        } catch (Throwable) {
-            return [null, null];
-        }
-    }
-
-    private function safeComparisonValue(?string $value): ?string
-    {
-        return $value !== null
-            && ! preg_match('/\A\d{13,19}\z/D', $value)
-            && preg_match('/\A[A-Za-z0-9_.:+\-]{1,191}\z/D', $value)
-            ? $value : null;
+        return [null, null];
     }
 
     private function safeIdentifier(mixed $value, int $length): ?string

@@ -22,7 +22,6 @@ use App\Services\IpospaysFeedDiagnosticObserver;
 use App\Services\IpospaysFeedFailureAlerter;
 use App\Services\IpospaysFeedPayloadMapper;
 use App\Services\IpospaysFeedProcessor;
-use App\Services\IpospaysFeedUpdateComparator;
 use App\Services\IpospaysTerminalResolver;
 use App\Services\LocationPriceService;
 use App\Services\NormalizedTransactionService;
@@ -706,7 +705,6 @@ class IpospaysFeedWebhookTest extends TestCase
             app(IpospaysTerminalResolver::class),
             $racingService,
             app(IpospaysFeedFailureAlerter::class),
-            app(IpospaysFeedUpdateComparator::class),
         );
         $result = $processor->process($this->mapped(
             providerEventId: 'EVENT-TX-RACE',
@@ -846,6 +844,50 @@ class IpospaysFeedWebhookTest extends TestCase
         $this->assertSame('0.00000000', $load->refresh()->operationalUnits());
     }
 
+    public function test_refund_and_void_new_transactions_still_reduce_units_while_their_updates_are_ignored(): void
+    {
+        foreach (['REFUND', 'VOID SALE', 'VOID'] as $index => $operation) {
+            [$location] = $this->operationalTerminal([
+                'tpn' => "REVERSAL-TPN-{$index}", 'term_id' => "REVERSAL-TERM-{$index}",
+            ]);
+            $load = $this->activeLoad($location);
+            $new = $this->confirmedProviderPayload();
+            $new['id'] = "reversal-new-{$index}";
+            $new['subEventType'] = $operation;
+            $new['data']['transactionId'] = "reversal-transaction-{$index}";
+            $new['data']['tpn'] = "REVERSAL-TPN-{$index}";
+            $new['data']['termId'] = "REVERSAL-TERM-{$index}";
+            $this->postSigned($new)->assertOk()->assertJsonPath('code', 'processed');
+            $this->assertSame('-1.00000000', $load->refresh()->operationalUnits());
+
+            $update = $new;
+            $update['id'] = "reversal-update-{$index}";
+            $update['requestType'] = 'U';
+            $update['data']['amount'] = 0.0;
+            $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
+            $this->assertSame('-1.00000000', $load->refresh()->operationalUnits());
+        }
+
+        $this->assertDatabaseCount('normalized_transactions', 3);
+        $this->assertDatabaseCount('ipospays_feed_events', 6);
+    }
+
+    public function test_tip_adjust_update_is_informational_and_cannot_create_a_payment(): void
+    {
+        $update = $this->confirmedProviderPayload();
+        $update['requestType'] = 'U';
+        $update['subEventType'] = 'TIP ADJUST';
+        $update['data']['amount'] = 5.0;
+
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
+        $this->assertDatabaseHas('ipospays_feed_events', [
+            'provider_event_id' => 'observed-event-id',
+            'status' => IpospaysFeedEventStatus::Ignored->value,
+            'error_code' => 'supplementary_update_original_missing',
+        ]);
+        $this->assertDatabaseCount('normalized_transactions', 0);
+    }
+
     public function test_two_provider_postings_create_one_transaction_and_one_unit_delta(): void
     {
         [$location] = $this->operationalTerminal([
@@ -861,7 +903,7 @@ class IpospaysFeedWebhookTest extends TestCase
         $second['data']['approvalCode'] = 'new-receipt-field';
 
         $this->postSigned($first)->assertOk()->assertJsonPath('code', 'processed');
-        $this->postSigned($second)->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->postSigned($second)->assertOk()->assertJsonPath('code', 'ignored');
 
         $this->assertDatabaseCount('ipospays_feed_events', 2);
         $this->assertDatabaseCount('normalized_transactions', 1);
@@ -875,7 +917,7 @@ class IpospaysFeedWebhookTest extends TestCase
         );
     }
 
-    public function test_update_without_transaction_time_correlates_without_changing_financial_or_load_data(): void
+    public function test_update_without_transaction_time_is_ignored_without_changing_financial_or_load_data(): void
     {
         [$location] = $this->operationalTerminal([
             'tpn' => 'observed-tpn',
@@ -892,8 +934,8 @@ class IpospaysFeedWebhookTest extends TestCase
 
         $this->postSigned($first)->assertOk()->assertJsonPath('code', 'processed');
         $original = NormalizedTransaction::query()->sole()->getAttributes();
-        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
-        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
 
         $this->assertDatabaseCount('normalized_transactions', 1);
         $this->assertSame($original, NormalizedTransaction::query()->sole()->getAttributes());
@@ -902,12 +944,12 @@ class IpospaysFeedWebhookTest extends TestCase
             'provider_event_id' => 'observed-update-event-id',
             'provider_transaction_id' => 'observed-transaction-id',
             'request_type' => 'U',
-            'status' => IpospaysFeedEventStatus::Duplicate->value,
+            'status' => IpospaysFeedEventStatus::Ignored->value,
             'delivery_count' => 2,
         ]);
 
         $update['id'] = 'another-update-event-id';
-        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
         $this->assertDatabaseCount('ipospays_feed_events', 3);
         $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
     }
@@ -931,12 +973,12 @@ class IpospaysFeedWebhookTest extends TestCase
         $this->postRaw(json_encode($first, JSON_THROW_ON_ERROR), $authorization)
             ->assertOk()->assertJsonPath('code', 'processed');
         $this->postRaw(json_encode($update, JSON_THROW_ON_ERROR), $authorization)
-            ->assertOk()->assertJsonPath('code', 'duplicate');
+            ->assertOk()->assertJsonPath('code', 'ignored');
         $this->assertDatabaseCount('normalized_transactions', 1);
         $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
     }
 
-    public function test_supplementary_update_without_amount_links_but_explicit_zero_remains_a_conflict(): void
+    public function test_supplementary_update_with_absent_or_zero_amount_is_ignored_and_inspectable(): void
     {
         [$location] = $this->operationalTerminal(['tpn' => 'observed-tpn', 'term_id' => 'observed-terminal-id']);
         $load = $this->activeLoad($location);
@@ -953,7 +995,7 @@ class IpospaysFeedWebhookTest extends TestCase
         $update['data']['deviceModel'] = 'TAS865';
         $update['data']['customer'] = ['email' => 'private@example.test'];
         $update['data']['cardToken'] = 'secret-card-token';
-        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
 
         $linked = IpospaysFeedEvent::query()->where('provider_event_id', 'supplementary-update')->sole();
         $this->assertSame($original->id, $linked->normalized_transaction_id);
@@ -975,23 +1017,20 @@ class IpospaysFeedWebhookTest extends TestCase
         $conflict = $update;
         $conflict['id'] = 'zero-update';
         $conflict['data']['amount'] = 0.0;
-        $this->postSigned($conflict)->assertStatus(422)->assertJsonPath('code', 'conflict');
+        $this->postSigned($conflict)->assertOk()->assertJsonPath('code', 'ignored');
         $failedAttempt = IpospaysFeedAttempt::query()->where('provider_event_id', 'zero-update')->sole();
-        $this->assertDatabaseHas('ipospays_feed_events', ['provider_event_id' => 'zero-update', 'error_code' => 'update_transaction_conflict']);
-        $this->assertSame('amount_mismatch', $failedAttempt->comparison_reason);
-        $this->assertSame('40.00', $failedAttempt->comparison_details['original']);
-        $this->assertSame('0.00', $failedAttempt->comparison_details['incoming']);
+        $this->assertDatabaseHas('ipospays_feed_events', ['provider_event_id' => 'zero-update', 'status' => 'ignored', 'error_code' => 'supplementary_update_ignored']);
+        $this->assertNull($failedAttempt->comparison_reason);
         $this->assertDatabaseCount('normalized_transactions', 1);
         $this->assertSame('2.00000000', $load->refresh()->operationalUnits());
 
         $owner = User::factory()->create(['role' => UserRole::OwnerAdmin]);
-        $conflictEvent = IpospaysFeedEvent::query()->where('provider_event_id', 'zero-update')->sole();
-        $this->actingAs($owner)->getJson("/api/admin/transaction-reports/event/{$conflictEvent->id}")
+        $ignoredEvent = IpospaysFeedEvent::query()->where('provider_event_id', 'zero-update')->sole();
+        $this->actingAs($owner)->getJson("/api/admin/transaction-reports/event/{$ignoredEvent->id}")
             ->assertOk()
             ->assertJsonPath('related_original.id', $original->id)
-            ->assertJsonPath('recorded_attempts.0.comparison_reason', 'amount_mismatch')
-            ->assertJsonPath('recorded_attempts.0.comparison_details.original', '40.00')
-            ->assertJsonPath('recorded_attempts.0.comparison_details.incoming', '0.00')
+            ->assertJsonPath('data.display_status', 'Ignored — supplementary update not required')
+            ->assertJsonPath('recorded_attempts.0.comparison_reason', null)
             ->assertJsonPath('recorded_attempts.0.sanitized_payload.data.amount', 0)
             ->assertJsonMissing(['private@example.test', 'secret-card-token']);
     }
@@ -1012,7 +1051,7 @@ class IpospaysFeedWebhookTest extends TestCase
         $this->assertDatabaseCount('normalized_transactions', 0);
     }
 
-    public function test_update_before_original_is_retryable_but_creates_no_transaction(): void
+    public function test_update_before_original_is_ignored_and_visible_without_manufacturing_a_payment(): void
     {
         [$location] = $this->operationalTerminal([
             'tpn' => 'observed-tpn',
@@ -1025,19 +1064,24 @@ class IpospaysFeedWebhookTest extends TestCase
         $update['requestType'] = 'U';
         unset($update['data']['txDate'], $update['data']['txTime']);
 
-        $this->postSigned($update)->assertServiceUnavailable()
-            ->assertJsonPath('code', 'temporary_processing_failure');
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
         $this->assertDatabaseHas('ipospays_feed_events', [
             'provider_event_id' => 'early-update-event-id',
-            'error_code' => 'update_original_missing',
+            'status' => IpospaysFeedEventStatus::Ignored->value,
+            'error_code' => 'supplementary_update_original_missing',
         ]);
         $this->assertDatabaseCount('normalized_transactions', 0);
         $this->assertSame('0.00000000', $load->refresh()->operationalUnits());
 
         $this->postSigned($first)->assertOk()->assertJsonPath('code', 'processed');
-        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
         $this->assertDatabaseCount('normalized_transactions', 1);
         $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+        $this->assertDatabaseHas('ipospays_feed_events', [
+            'provider_event_id' => 'early-update-event-id',
+            'error_code' => 'supplementary_update_original_missing',
+            'delivery_count' => 2,
+        ]);
     }
 
     public function test_new_transaction_missing_date_is_rejected_without_creating_units(): void
@@ -1055,7 +1099,7 @@ class IpospaysFeedWebhookTest extends TestCase
         $this->assertSame('0.00000000', $load->refresh()->operationalUnits());
     }
 
-    public function test_update_with_conflicting_immutable_fields_is_rejected(): void
+    public function test_update_financial_or_terminal_fields_do_not_modify_the_original(): void
     {
         [$location] = $this->operationalTerminal([
             'tpn' => 'observed-tpn',
@@ -1077,11 +1121,12 @@ class IpospaysFeedWebhookTest extends TestCase
             foreach ($changes as $key => $value) {
                 $update[$key] = is_array($value) ? array_replace($update[$key], $value) : $value;
             }
-            $this->postSigned($update)->assertStatus(422)->assertJsonPath('code', 'conflict');
+            $this->postSigned($update)->assertOk()->assertJsonPath('code', 'ignored');
         }
 
         $this->assertDatabaseCount('normalized_transactions', 1);
         $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+        $this->assertDatabaseCount('ipospays_feed_events', 5);
     }
 
     public function test_same_update_event_id_with_different_provider_transaction_id_conflicts(): void
@@ -1103,6 +1148,65 @@ class IpospaysFeedWebhookTest extends TestCase
         $this->postSigned($update)->assertStatus(422)->assertJsonPath('code', 'conflict');
         $this->assertDatabaseCount('normalized_transactions', 1);
         $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+    }
+
+    public function test_update_cannot_change_a_successful_new_event_with_the_same_provider_event_id(): void
+    {
+        [$location] = $this->operationalTerminal(['tpn' => 'observed-tpn', 'term_id' => 'observed-terminal-id']);
+        $load = $this->activeLoad($location);
+        $new = $this->confirmedProviderPayload();
+        $this->postSigned($new)->assertOk()->assertJsonPath('code', 'processed');
+        $original = NormalizedTransaction::query()->sole()->getAttributes();
+        $event = IpospaysFeedEvent::query()->sole();
+
+        $update = $new;
+        $update['requestType'] = 'U';
+        $update['data']['amount'] = 0.0;
+        $this->postSigned($update)->assertUnprocessable()->assertJsonPath('code', 'conflict');
+
+        $this->assertSame(IpospaysFeedEventStatus::Processed, $event->refresh()->status);
+        $this->assertSame(1, $event->delivery_count);
+        $this->assertSame($original, NormalizedTransaction::query()->sole()->getAttributes());
+        $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+    }
+
+    public function test_ignored_update_still_requires_authentication_and_valid_structure(): void
+    {
+        $this->configureBasicAuth(mappingFinalized: true);
+        $update = $this->confirmedProviderPayload();
+        unset($update['signature']);
+        $update['requestType'] = 'U';
+        $this->postRaw(json_encode($update, JSON_THROW_ON_ERROR))->assertUnauthorized();
+        $this->assertDatabaseCount('ipospays_feed_events', 0);
+
+        unset($update['data']['transactionId']);
+        $this->postRaw(
+            json_encode($update, JSON_THROW_ON_ERROR),
+            $this->basicAuthorization('dejavoo_feed', 'basic-test-password'),
+        )->assertUnprocessable()->assertJsonPath('code', 'payload_invalid');
+        $this->assertDatabaseCount('ipospays_feed_events', 0);
+        $this->assertDatabaseCount('normalized_transactions', 0);
+    }
+
+    public function test_historical_update_conflict_is_not_reclassified_on_redelivery(): void
+    {
+        $event = IpospaysFeedEvent::query()->create([
+            'provider_event_id' => 'historical-u',
+            'provider_transaction_id' => 'historical-transaction',
+            'event_type' => 'Transaction', 'sub_event_type' => 'SALE', 'request_type' => 'U',
+            'status' => IpospaysFeedEventStatus::Conflict,
+            'error_code' => 'update_transaction_conflict',
+            'payload_fingerprint' => str_repeat('a', 64),
+            'last_received_at' => now(),
+        ]);
+        $update = $this->confirmedProviderPayload();
+        $update['id'] = 'historical-u';
+        $update['requestType'] = 'U';
+        $update['data']['transactionId'] = 'historical-transaction';
+        $this->postSigned($update)->assertUnprocessable()->assertJsonPath('code', 'conflict');
+        $this->assertSame(IpospaysFeedEventStatus::Conflict, $event->refresh()->status);
+        $this->assertSame('update_transaction_conflict', $event->error_code);
+        $this->assertDatabaseCount('normalized_transactions', 0);
     }
 
     public function test_settlement_event_is_acknowledged_without_normalization(): void

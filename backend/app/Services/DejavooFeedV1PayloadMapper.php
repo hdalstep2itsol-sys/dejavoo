@@ -44,22 +44,11 @@ class DejavooFeedV1PayloadMapper
             default => null,
         };
 
-        if ($transactionType === null) {
-            return $this->unsupported(
-                $eventId,
-                $eventType,
-                $subEventType,
-                $requestType,
-                $data,
-                'unsupported_transaction_type',
-            );
-        }
-
-        if (! is_array($payload['data'] ?? null)) {
-            throw new InvalidArgumentException('The iPOSpays FEED data field must be an object.');
-        }
-
         if ($requestType === 'U') {
+            if (! is_array($payload['data'] ?? null)) {
+                throw new InvalidArgumentException('The iPOSpays FEED data field must be an object.');
+            }
+            $subEventType = $this->requiredString($payload, 'subEventType', 64);
             $datePresent = $this->optionalString($data, 'txDate', 10) !== null;
             $timePresent = $this->optionalString($data, 'txTime', 8) !== null;
             if ($datePresent !== $timePresent) {
@@ -79,6 +68,21 @@ class DejavooFeedV1PayloadMapper
                     ? $this->decimal($data['baseAmount'], 'data.baseAmount', true) : null,
                 occurredAt: $datePresent ? $this->occurredAt($data) : null,
             );
+        }
+
+        if ($transactionType === null) {
+            return $this->unsupported(
+                $eventId,
+                $eventType,
+                $subEventType,
+                $requestType,
+                $data,
+                'unsupported_transaction_type',
+            );
+        }
+
+        if (! is_array($payload['data'] ?? null)) {
+            throw new InvalidArgumentException('The iPOSpays FEED data field must be an object.');
         }
 
         if ($requestType !== 'N') {

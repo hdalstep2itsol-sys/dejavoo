@@ -137,7 +137,7 @@ class TransactionReportController extends Controller
             'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'terminal' => ['nullable', 'string', 'max:64'],
-            'status' => ['nullable', Rule::in(['processed', 'duplicate', 'failed', 'rejected', 'conflict', 'unsupported', 'terminal_unknown', 'terminal_inactive', 'location_inactive', 'authenticated', 'pending_provider_mapping'])],
+            'status' => ['nullable', Rule::in(['processed', 'duplicate', 'ignored', 'failed', 'rejected', 'conflict', 'unsupported', 'terminal_unknown', 'terminal_inactive', 'location_inactive', 'authenticated', 'pending_provider_mapping'])],
             'request_type' => ['nullable', Rule::in(['N', 'U'])],
             'transaction_type' => ['nullable', Rule::in(['sale', 'refund', 'void'])],
             'search' => ['nullable', 'string', 'max:191'],
@@ -157,8 +157,10 @@ class TransactionReportController extends Controller
             'event_type' => $row->event_type,
             'request_type' => $row->request_type,
             'status' => $row->status,
-            'display_status' => $row->request_type === 'U' && $row->status === 'duplicate' && $row->normalized_transaction_id !== null
-                ? 'Update Linked' : $row->status,
+            'display_status' => $row->status === 'ignored'
+                ? 'Ignored — supplementary update not required'
+                : ($row->request_type === 'U' && $row->status === 'duplicate' && $row->normalized_transaction_id !== null
+                    ? 'Update Linked' : $row->status),
             'error_code' => $row->error_code,
             'comparison_reason' => $row->comparison_reason,
             'explanation' => $this->explanation($row->error_code),
@@ -201,6 +203,8 @@ class TransactionReportController extends Controller
             'payload_invalid' => 'Authenticated payload failed required field validation.',
             'temporary_processing_failure', 'normalization_rejected' => 'Processing could not complete; review sanitized server diagnostics.',
             'update_original_missing' => 'Update arrived before a matching original transaction.',
+            'supplementary_update_ignored' => 'Supplementary update recorded for inspection. Only the original new transaction affects payments and mattress units.',
+            'supplementary_update_original_missing' => 'Supplementary update recorded, but no original new transaction was found. Verify that its N delivery was received; no payment or units were created from this update.',
             'update_transaction_conflict' => 'Supplementary update differs from the original transaction. See the recorded comparison when available.',
             'event_payload_conflict', 'transaction_payload_conflict', 'normalized_transaction_conflict' => 'Provider identifiers or immutable transaction fields conflict.',
             'terminal_unknown', 'terminal_inactive', 'location_inactive' => 'Terminal or location mapping is unavailable for processing.',
