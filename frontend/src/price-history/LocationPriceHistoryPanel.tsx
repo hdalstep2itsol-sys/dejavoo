@@ -37,22 +37,24 @@ export function LocationPriceHistoryPanel({ locationId }: { locationId: number }
   }, [locationId]);
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-400">
+    <section className="rounded-2xl border border-[#DDE5DF] bg-white p-5 shadow-sm sm:p-7">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#356B45]">
         Unit price history
       </p>
-      <p className="mt-2 text-sm text-slate-400">
+      <p className="mt-2 text-sm text-[#6B756F]">
         Price changes are effective immediately and historical entries cannot be edited.
       </p>
 
       {error ? (
-        <p role="alert" className="mt-4 rounded-lg bg-red-950 px-4 py-3 text-red-200">{error}</p>
+        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{error}</p>
       ) : loading ? (
-        <p className="mt-4 text-sm text-slate-400">Loading price history...</p>
+        <p role="status" className="mt-4 text-sm text-[#6B756F]">Loading price history…</p>
+      ) : history.length === 0 ? (
+        <p className="mt-4 rounded-xl border border-dashed border-[#DDE5DF] p-5 text-sm text-[#6B756F]">No price history is recorded for this location.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
-            <thead className="text-slate-400">
+            <thead className="bg-[#F8FAF8] text-[#6B756F]">
               <tr>
                 <th className="border-b border-slate-800 px-3 py-2 font-medium">Unit price</th>
                 <th className="border-b border-slate-800 px-3 py-2 font-medium">Effective from</th>

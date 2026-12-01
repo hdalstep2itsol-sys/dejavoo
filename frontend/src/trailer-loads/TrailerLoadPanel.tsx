@@ -195,7 +195,7 @@ export function TrailerLoadPanel({
       </p>
 
       {loading ? (
-        <p className="mt-4 text-slate-400">Loading load cycles...</p>
+        <p role="status" className="mt-4 text-[#6B756F]">Loading load cycles…</p>
       ) : currentLoad ? (
         <div>
           <div className="mt-5 rounded-2xl border border-[#DDE5DF] bg-[#F8FAF8] p-5 sm:p-6">
@@ -254,11 +254,11 @@ export function TrailerLoadPanel({
         </div>
       ) : (
         <div className="mt-5">
-          <p className="rounded-lg border border-dashed border-slate-700 p-4 text-slate-300">
+          <p className="rounded-xl border border-dashed border-[#DDE5DF] bg-[#F8FAF8] p-4 text-[#6B756F]">
             No active trailer/load has been initialized.
           </p>
 
-          <form onSubmit={initialize} className="mt-5 max-w-md rounded-xl border border-slate-700 p-4">
+          <form onSubmit={initialize} className="mt-5 max-w-md rounded-xl border border-[#DDE5DF] bg-[#F8FAF8] p-5">
             <h2 className="font-semibold">Initialize Active Trailer</h2>
             <p className="mt-1 text-sm text-slate-400">
               Enter the actual trailer start or reset date and time.
@@ -270,13 +270,13 @@ export function TrailerLoadPanel({
                 type="datetime-local"
                 value={startedAt}
                 onChange={(event) => setStartedAt(event.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+                className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 outline-none focus:border-[#356B45]"
               />
             </label>
             <button
               type="submit"
               disabled={saving || !startedAt}
-              className="mt-4 rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 disabled:opacity-60"
+              className="mt-4 min-h-11 rounded-xl bg-[#356B45] px-4 py-2.5 font-semibold text-white disabled:opacity-60"
             >
               {saving ? "Initializing..." : "Initialize active trailer"}
             </button>
@@ -289,7 +289,7 @@ export function TrailerLoadPanel({
       {!loading && currentLoad && (
         <form
           onSubmit={assignDriver}
-          className="mt-6 max-w-xl rounded-xl border border-slate-700 p-4"
+          className="mt-6 max-w-xl rounded-xl border border-[#DDE5DF] bg-[#F8FAF8] p-5"
         >
           <h2 className="font-semibold">Driver commitment</h2>
           <p className="mt-1 text-sm text-slate-400">
@@ -301,7 +301,7 @@ export function TrailerLoadPanel({
               required
               value={selectedDriverId}
               onChange={(event) => setSelectedDriverId(event.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 outline-none focus:border-cyan-400"
+              className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 outline-none focus:border-[#356B45]"
             >
               <option value="">Select a driver</option>
               {drivers.map((driver) => (
@@ -315,7 +315,7 @@ export function TrailerLoadPanel({
             <button
               type="submit"
               disabled={saving || !selectedDriverId}
-              className="rounded-lg bg-cyan-400 px-4 py-2.5 font-semibold text-slate-950 disabled:opacity-60"
+              className="min-h-11 rounded-xl bg-[#356B45] px-4 py-2.5 font-semibold text-white disabled:opacity-60"
             >
               {saving ? "Saving..." : "Assign / change driver"}
             </button>
@@ -324,7 +324,7 @@ export function TrailerLoadPanel({
                 type="button"
                 disabled={saving}
                 onClick={removeDriver}
-                className="rounded-lg border border-red-900 px-4 py-2.5 font-semibold text-red-300 disabled:opacity-60"
+                className="min-h-11 rounded-xl border border-red-200 px-4 py-2.5 font-semibold text-red-700 disabled:opacity-60"
               >
                 Remove commitment
               </button>
@@ -341,7 +341,7 @@ export function TrailerLoadPanel({
       )}
 
       {error && (
-        <p role="alert" className="mt-4 rounded-lg bg-red-950 px-4 py-3 text-red-200">
+        <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700">
           {error}
         </p>
       )}
@@ -352,7 +352,7 @@ export function TrailerLoadPanel({
         </div>
       )}
 
-      <div className="mt-8 border-t border-slate-800 pt-6">
+      <div className="mt-8 border-t border-[#DDE5DF] pt-6">
         <h2 className="text-xl font-semibold">Load History</h2>
         {loading ? null : history.length === 0 ? (
           <p className="mt-3 text-sm text-slate-400">No load cycles have been recorded.</p>

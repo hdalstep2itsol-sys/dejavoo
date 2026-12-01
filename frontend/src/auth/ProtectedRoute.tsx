@@ -32,7 +32,7 @@ export function ProtectedRoute({
 
   if (loading || !user || user.role !== allowedRole) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-300">
+      <main role="status" className="flex min-h-screen items-center justify-center bg-[#F5F7F5] text-sm text-[#6B756F]">
         Checking your session…
       </main>
     );

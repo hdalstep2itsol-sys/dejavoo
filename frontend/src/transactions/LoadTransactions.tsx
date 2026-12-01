@@ -49,24 +49,24 @@ export function LoadTransactions({
   }, [loadId, locationId]);
 
   return (
-    <section className="mt-6 rounded-xl border border-slate-700 p-4">
+    <section className="mt-6 rounded-xl border border-[#DDE5DF] bg-white p-5">
       <div className="flex items-center justify-between gap-4">
         <h3 className="font-semibold">Normalized transactions — Load #{loadId}</h3>
-        <button type="button" onClick={onClose} className="text-sm font-semibold text-cyan-300">
+        <button type="button" onClick={onClose} className="rounded-lg border border-[#DDE5DF] px-3 py-2 text-sm font-semibold text-[#356B45] hover:bg-[#F5F7F5]">
           Close
         </button>
       </div>
 
       {error ? (
-        <p role="alert" className="mt-4 rounded-lg bg-red-950 px-4 py-3 text-red-200">{error}</p>
+        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{error}</p>
       ) : loading ? (
-        <p className="mt-4 text-sm text-slate-400">Loading transactions...</p>
+        <p role="status" className="mt-4 text-sm text-[#6B756F]">Loading transactions…</p>
       ) : transactions.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-400">No normalized transactions for this load.</p>
+        <p className="mt-4 text-sm text-[#6B756F]">No normalized transactions for this load.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="text-slate-400">
+            <thead className="bg-[#F8FAF8] text-[#6B756F]">
               <tr>
                 <th className="border-b border-slate-800 px-3 py-2 font-medium">Type</th>
                 <th className="border-b border-slate-800 px-3 py-2 font-medium">Business amount</th>

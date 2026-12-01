@@ -19,7 +19,9 @@
 .phase-four .text-emerald-300 { color: #356b45; }
 .phase-four .bg-amber-950 { background: #fff4dc; }
 .phase-four .text-amber-300 { color: #9a5d09; }
-.phase-four .bg-red-950 { background: #fdeaea; }
+.phase-four [class*="bg-red-950"] { background: #fdeaea; }
+.phase-four [class*="bg-cyan-950"] { background: #e8f0e9; }
+.phase-four [class*="border-cyan"] { border-color: #356b45; }
 .phase-four .text-red-200,
 .phase-four .text-red-300 { color: #a63f3f; }
 .phase-four :is(input, select, textarea) { border-color: #dde5df; background: #fff; color: #202923; }
