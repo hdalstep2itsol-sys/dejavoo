@@ -1,13 +1,14 @@
 import { API_URL, ApiError, apiRequest } from "@/lib/api";
 import type { TransactionDetail, TransactionFilters, TransactionReportResponse } from "./types";
 
-function queryString(filters: TransactionFilters, page?: number): string {
+export function queryString(filters: TransactionFilters, page?: number): string {
   const params = new URLSearchParams();
   if (filters.startDate) params.set("start_date", filters.startDate);
   if (filters.endDate) params.set("end_date", filters.endDate);
   if (filters.locationId) params.set("location_id", filters.locationId);
   if (filters.terminal) params.set("terminal", filters.terminal);
   if (filters.status) params.set("status", filters.status);
+  if (filters.requestType) params.set("request_type", filters.requestType);
   if (filters.transactionType) params.set("transaction_type", filters.transactionType);
   if (filters.search) params.set("search", filters.search);
   if (page) params.set("page", String(page));
@@ -18,8 +19,8 @@ export function getTransactionReport(filters: TransactionFilters, page: number):
   return apiRequest(`/api/admin/transaction-reports?${queryString(filters, page)}`);
 }
 
-export function getTransactionDetail(kind: "event" | "attempt", id: number): Promise<TransactionDetail> {
-  return apiRequest(`/api/admin/transaction-reports/${kind}/${id}`);
+export function getTransactionDetail(kind: "event" | "attempt", id: number, attemptPage = 1): Promise<TransactionDetail> {
+  return apiRequest(`/api/admin/transaction-reports/${kind}/${id}?attempt_page=${attemptPage}`);
 }
 
 export async function downloadTransactionReport(filters: TransactionFilters): Promise<void> {

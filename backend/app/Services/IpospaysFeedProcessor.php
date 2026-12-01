@@ -23,6 +23,7 @@ class IpospaysFeedProcessor
         private readonly IpospaysTerminalResolver $terminals,
         private readonly NormalizedTransactionService $transactions,
         private readonly IpospaysFeedFailureAlerter $failureAlerter,
+        private readonly IpospaysFeedUpdateComparator $updateComparator,
     ) {}
 
     public function recordPendingProviderMapping(): IpospaysFeedEvent
@@ -220,7 +221,7 @@ class IpospaysFeedProcessor
                 return new IpospaysFeedProcessingResult(IpospaysFeedEventStatus::Failed, $event->refresh());
             }
 
-            if (! $this->sameUpdateTransaction($transaction, $data)) {
+            if ($this->updateComparator->mismatch($transaction, $data) !== null) {
                 return $this->conflict($event, 'update_transaction_conflict');
             }
 
@@ -314,29 +315,6 @@ class IpospaysFeedProcessor
             && $transaction->transaction_type === $data->transactionType
             && bccomp($transaction->business_amount, $data->businessAmount, 2) === 0
             && $transaction->occurred_at->equalTo($data->occurredAt);
-    }
-
-    private function sameUpdateTransaction(
-        NormalizedTransaction $transaction,
-        MappedIpospaysFeedUpdate $data,
-    ): bool {
-        if ($transaction->transaction_type !== $data->transactionType
-            || ($data->businessAmount !== null
-                && bccomp($transaction->business_amount, $data->businessAmount, 2) !== 0)
-            || ($data->occurredAt !== null
-                && ! $transaction->occurred_at->equalTo($data->occurredAt))) {
-            return false;
-        }
-
-        if ($data->tpn === null && $data->termId === null) {
-            return true;
-        }
-
-        $terminal = $transaction->dejavooTerminal;
-
-        return $terminal !== null
-            && ($data->tpn === null || $terminal->tpn === $data->tpn)
-            && ($data->termId === null || $terminal->term_id === $data->termId);
     }
 
     private function hasFinancialConflict(

@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\IpospaysFeedAttempt;
+use App\Models\IpospaysFeedEvent;
 use App\Models\Location;
+use App\Models\NormalizedTransaction;
 use App\Services\IpospaysTransactionReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +22,7 @@ class TransactionReportController extends Controller
     {
         $filters = $this->filters($request);
         $page = $this->reports->query($filters)
-            ->orderByDesc('r.received_at')->orderByDesc('r.row_id')->paginate(25);
+            ->orderByDesc('r.received_at')->orderByDesc('r.row_id')->paginate(20);
         $summary = $this->reports->summary($filters);
         $summary['last_processed_at'] = $this->tennesseeTime($summary['last_processed_at']);
 
@@ -40,29 +42,69 @@ class TransactionReportController extends Controller
         ]);
     }
 
-    public function show(string $kind, int $id): JsonResponse
+    public function show(Request $request, string $kind, int $id): JsonResponse
     {
+        $request->validate(['attempt_page' => ['nullable', 'integer', 'min:1']]);
         abort_unless(in_array($kind, ['event', 'attempt'], true), 404);
         $row = $this->reports->query([])
             ->where('r.kind', $kind)->where('r.row_id', $id)->first();
         abort_if($row === null, 404);
 
-        $history = $kind === 'event' ? IpospaysFeedAttempt::query()
-            ->where('feed_event_id', $id)
-            ->orderByDesc('created_at')->limit(25)
-            ->get(['request_id', 'processing_stage', 'code', 'http_status', 'created_at'])
-            ->map(fn (IpospaysFeedAttempt $attempt) => [
+        $attempts = IpospaysFeedAttempt::query()
+            ->when($kind === 'event', fn ($query) => $query->where('feed_event_id', $id))
+            ->when($kind === 'attempt', fn ($query) => $query->whereKey($id))
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->paginate(20, ['*'], 'attempt_page');
+
+        $related = $row->provider_transaction_id === null ? collect() : IpospaysFeedEvent::query()
+            ->where('provider_transaction_id', $row->provider_transaction_id)
+            ->whereKeyNot($kind === 'event' ? $id : 0)
+            ->orderByDesc('created_at')->limit(50)
+            ->get(['id', 'provider_event_id', 'request_type', 'status', 'created_at'])
+            ->map(fn (IpospaysFeedEvent $event) => [
+                'kind' => 'event', 'id' => $event->id,
+                'provider_event_id' => $event->provider_event_id,
+                'request_type' => $event->request_type,
+                'status' => $event->status->value,
+                'received_at' => $this->tennesseeTime($event->created_at),
+            ]);
+
+        $original = $row->provider_transaction_id === null ? null : NormalizedTransaction::query()
+            ->where('source', 'ipospays_feed')
+            ->where('external_transaction_id', $row->provider_transaction_id)
+            ->first(['id', 'location_id', 'trailer_load_id', 'dejavoo_terminal_id', 'business_amount', 'transaction_type', 'unit_delta', 'occurred_at']);
+
+        return response()->json([
+            'data' => $this->present($row),
+            'recorded_attempts' => $attempts->getCollection()->map(fn (IpospaysFeedAttempt $attempt) => [
                 'request_id' => $attempt->request_id,
                 'processing_stage' => $attempt->processing_stage,
                 'code' => $attempt->code,
                 'http_status' => $attempt->http_status,
                 'received_at' => $this->tennesseeTime($attempt->created_at),
-            ])->all() : [];
-
-        return response()->json([
-            'data' => $this->present($row),
-            'recorded_attempts' => $history,
-            'history_note' => 'Individual attempt timestamps exist only from the attempt-tracking migration onward; delivery_count may include older deliveries.',
+                'payload_bytes' => $attempt->payload_bytes,
+                'payload_sha256' => $attempt->payload_sha256,
+                'sanitized_payload' => $attempt->sanitized_payload === null ? null : json_decode($attempt->sanitized_payload, true),
+                'comparison_reason' => $attempt->comparison_reason,
+                'comparison_details' => $attempt->comparison_details,
+            ])->all(),
+            'attempt_meta' => [
+                'current_page' => $attempts->currentPage(),
+                'last_page' => $attempts->lastPage(),
+                'total' => $attempts->total(),
+            ],
+            'related_events' => $related->all(),
+            'related_original' => $original === null ? null : [
+                'id' => $original->id,
+                'location_id' => $original->location_id,
+                'trailer_load_id' => $original->trailer_load_id,
+                'terminal_id' => $original->dejavoo_terminal_id,
+                'business_amount' => $original->business_amount,
+                'transaction_type' => $original->transaction_type->value,
+                'unit_delta' => $original->unit_delta,
+                'occurred_at' => $this->tennesseeTime($original->occurred_at->toDateTimeString()),
+            ],
+            'history_note' => 'Full request details were not recorded at the time of delivery for older attempts. Delivery counts may include older retries without individual timestamps.',
         ]);
     }
 
@@ -72,15 +114,15 @@ class TransactionReportController extends Controller
 
         return response()->streamDownload(function () use ($filters): void {
             $output = fopen('php://output', 'w');
-            fputcsv($output, ['Record kind', 'Location', 'TPN', 'Terminal ID', 'Provider transaction ID', 'FEED event ID', 'Transaction time (America/Chicago)', 'Received (America/Chicago)', 'Amount (USD)', 'Transaction type', 'Units', 'Load ID', 'Request type', 'Status', 'Error code', 'Explanation', 'Delivery count']);
+            fputcsv($output, ['Record kind', 'Location', 'TPN', 'Terminal ID', 'Provider transaction ID', 'FEED event ID', 'Transaction time (America/Chicago)', 'Received (America/Chicago)', 'Submitted amount (USD)', 'Transaction type', 'Units', 'Load ID', 'Request type', 'Status', 'Error code', 'Comparison reason', 'Explanation', 'Delivery count']);
             foreach ($this->reports->query($filters)->orderByDesc('r.received_at')->orderByDesc('r.row_id')->cursor() as $row) {
                 $item = $this->present($row);
                 fputcsv($output, array_map($this->csvCell(...), [
                     $item['kind'], $item['location_name'], $item['tpn'], $item['term_id'],
                     $item['provider_transaction_id'], $item['provider_event_id'], $item['occurred_at'],
                     $item['received_at'], $item['amount'], $item['transaction_type'], $item['units'],
-                    $item['trailer_load_id'], $item['request_type'], $item['status'], $item['error_code'],
-                    $item['explanation'], $item['delivery_count'],
+                    $item['trailer_load_id'], $item['request_type'], $item['display_status'], $item['error_code'],
+                    $item['comparison_reason'], $item['explanation'], $item['delivery_count'],
                 ]));
             }
             fclose($output);
@@ -96,6 +138,7 @@ class TransactionReportController extends Controller
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'terminal' => ['nullable', 'string', 'max:64'],
             'status' => ['nullable', Rule::in(['processed', 'duplicate', 'failed', 'rejected', 'conflict', 'unsupported', 'terminal_unknown', 'terminal_inactive', 'location_inactive', 'authenticated', 'pending_provider_mapping'])],
+            'request_type' => ['nullable', Rule::in(['N', 'U'])],
             'transaction_type' => ['nullable', Rule::in(['sale', 'refund', 'void'])],
             'search' => ['nullable', 'string', 'max:191'],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -114,7 +157,10 @@ class TransactionReportController extends Controller
             'event_type' => $row->event_type,
             'request_type' => $row->request_type,
             'status' => $row->status,
+            'display_status' => $row->request_type === 'U' && $row->status === 'duplicate' && $row->normalized_transaction_id !== null
+                ? 'Update Linked' : $row->status,
             'error_code' => $row->error_code,
+            'comparison_reason' => $row->comparison_reason,
             'explanation' => $this->explanation($row->error_code),
             'transaction_type' => $row->transaction_type,
             'tpn' => $row->tpn,
@@ -155,7 +201,8 @@ class TransactionReportController extends Controller
             'payload_invalid' => 'Authenticated payload failed required field validation.',
             'temporary_processing_failure', 'normalization_rejected' => 'Processing could not complete; review sanitized server diagnostics.',
             'update_original_missing' => 'Update arrived before a matching original transaction.',
-            'event_payload_conflict', 'transaction_payload_conflict', 'normalized_transaction_conflict', 'update_transaction_conflict' => 'Provider identifiers or immutable transaction fields conflict.',
+            'update_transaction_conflict' => 'Supplementary update differs from the original transaction. See the recorded comparison when available.',
+            'event_payload_conflict', 'transaction_payload_conflict', 'normalized_transaction_conflict' => 'Provider identifiers or immutable transaction fields conflict.',
             'terminal_unknown', 'terminal_inactive', 'location_inactive' => 'Terminal or location mapping is unavailable for processing.',
             'basic_auth_missing', 'basic_auth_invalid', 'basic_auth_malformed' => 'FEED authentication was rejected.',
             'hmac_signature_missing', 'hmac_signature_invalid' => 'FEED signature was rejected.',

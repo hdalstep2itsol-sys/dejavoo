@@ -4,6 +4,7 @@ export type TransactionFilters = {
   locationId: string;
   terminal: string;
   status: string;
+  requestType: string;
   transactionType: string;
   search: string;
 };
@@ -17,7 +18,9 @@ export type TransactionRow = {
   event_type: string | null;
   request_type: string | null;
   status: string;
+  display_status: string;
   error_code: string | null;
+  comparison_reason: string | null;
   explanation: string | null;
   transaction_type: string | null;
   tpn: string | null;
@@ -41,6 +44,7 @@ export type TransactionRow = {
 export type TransactionSummary = {
   total_transactions: number;
   successfully_processed_transactions: number;
+  linked_updates: number;
   failed_rejected_requests: number;
   conflicts: number;
   duplicates: number;
@@ -68,6 +72,14 @@ export type TransactionDetail = {
     code: string;
     http_status: number;
     received_at: string;
+    payload_bytes: number | null;
+    payload_sha256: string | null;
+    sanitized_payload: Record<string, unknown> | null;
+    comparison_reason: string | null;
+    comparison_details: { field?: string; original?: string | null; incoming?: string | null } | null;
   }[];
+  attempt_meta: { current_page: number; last_page: number; total: number };
+  related_events: { kind: "event"; id: number; provider_event_id: string | null; request_type: string | null; status: string; received_at: string | null }[];
+  related_original: { id: number; location_id: number; trailer_load_id: number; terminal_id: number | null; business_amount: string; transaction_type: string; unit_delta: string; occurred_at: string | null } | null;
   history_note: string;
 };

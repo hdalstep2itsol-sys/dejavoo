@@ -31,6 +31,7 @@ class AdminTransactionReportTest extends TestCase
         foreach ([$driver, $warehouse] as $user) {
             $this->actingAs($user)->getJson('/api/admin/transaction-reports')->assertForbidden();
             $this->actingAs($user)->get('/api/admin/transaction-reports/export/csv')->assertForbidden();
+            $this->actingAs($user)->getJson('/api/admin/transaction-reports/event/1')->assertForbidden();
         }
     }
 
@@ -78,6 +79,23 @@ class AdminTransactionReportTest extends TestCase
             ->assertOk()->assertJsonPath('meta.total', 1);
         $this->actingAs($owner)->getJson('/api/admin/transaction-reports?terminal=other-term')
             ->assertOk()->assertJsonPath('meta.total', 0);
+
+        $update = IpospaysFeedEvent::query()->create([
+            'provider_event_id' => 'event-safe-update', 'provider_transaction_id' => 'tx-safe-1',
+            'event_type' => 'Transaction', 'request_type' => 'U', 'status' => 'duplicate',
+            'transaction_type' => 'sale', 'location_id' => $location->id,
+            'dejavoo_terminal_id' => $terminal->id, 'normalized_transaction_id' => $transaction->id,
+            'delivery_count' => 1, 'last_received_at' => now(), 'processed_at' => now(),
+        ]);
+        $this->actingAs($owner)->getJson('/api/admin/transaction-reports?request_type=U')
+            ->assertOk()->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('summary.linked_updates', 1)
+            ->assertJsonPath('summary.successfully_processed_transactions', 0)
+            ->assertJsonPath('summary.net_processed_amount', '0')
+            ->assertJsonPath('data.0.display_status', 'Update Linked');
+        $this->actingAs($owner)->getJson("/api/admin/transaction-reports/event/{$update->id}")
+            ->assertOk()->assertJsonPath('related_original.id', $transaction->id)
+            ->assertJsonPath('related_events.0.id', $event->id);
     }
 
     public function test_pre_event_auth_rejection_is_safely_recorded_and_filterable(): void
@@ -136,9 +154,9 @@ class AdminTransactionReportTest extends TestCase
             ]);
         }
         $this->actingAs($owner)->getJson('/api/admin/transaction-reports')
-            ->assertOk()->assertJsonPath('meta.total', 27)->assertJsonCount(25, 'data');
+            ->assertOk()->assertJsonPath('meta.total', 27)->assertJsonPath('meta.per_page', 20)->assertJsonCount(20, 'data');
         $this->actingAs($owner)->getJson('/api/admin/transaction-reports?page=2')
-            ->assertOk()->assertJsonCount(2, 'data');
+            ->assertOk()->assertJsonCount(7, 'data');
         $this->actingAs($owner)->getJson('/api/admin/transaction-reports?search=tx-27&status=rejected&terminal=test-tpn')
             ->assertOk()->assertJsonPath('meta.total', 1);
         $csv = $this->actingAs($owner)->get('/api/admin/transaction-reports/export/csv?search=tx-27')

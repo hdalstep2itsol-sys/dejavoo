@@ -16,12 +16,12 @@ class IpospaysTransactionReportService
             ->leftJoin('locations as l', 'l.id', '=', 'e.location_id')
             ->leftJoin('dejavoo_terminals as t', 't.id', '=', 'e.dejavoo_terminal_id')
             ->leftJoin('normalized_transactions as n', 'n.id', '=', 'e.normalized_transaction_id')
-            ->selectRaw("'event' as kind, e.id as row_id, e.provider_event_id, e.provider_transaction_id, e.event_type, e.request_type, e.status, e.error_code, e.transaction_type, e.tpn, e.term_id, e.location_id, l.name as location_name, e.dejavoo_terminal_id as terminal_id, n.id as normalized_transaction_id, n.trailer_load_id, COALESCE(n.business_amount, e.business_amount) as amount, n.unit_delta as units, e.occurred_at, e.created_at as received_at, e.last_received_at, e.processed_at, e.delivery_count, null as request_id, null as processing_stage, null as http_status")
+            ->selectRaw("'event' as kind, e.id as row_id, e.provider_event_id, e.provider_transaction_id, e.event_type, e.request_type, e.status, e.error_code, e.transaction_type, e.tpn, e.term_id, e.location_id, l.name as location_name, e.dejavoo_terminal_id as terminal_id, n.id as normalized_transaction_id, n.trailer_load_id, COALESCE(n.business_amount, e.business_amount) as amount, n.unit_delta as units, e.occurred_at, e.created_at as received_at, e.last_received_at, e.processed_at, e.delivery_count, null as request_id, null as processing_stage, null as http_status, (SELECT inspection.comparison_reason FROM ipospays_feed_attempts AS inspection WHERE inspection.feed_event_id = e.id ORDER BY inspection.created_at DESC, inspection.id DESC LIMIT 1) as comparison_reason")
             ->whereNotNull('e.provider_event_id');
 
         $attempts = DB::table('ipospays_feed_attempts as a')
             ->whereNull('a.feed_event_id')
-            ->selectRaw("'attempt' as kind, a.id as row_id, a.provider_event_id, a.provider_transaction_id, null as event_type, a.request_type, CASE WHEN a.http_status >= 500 THEN 'failed' ELSE 'rejected' END as status, a.code as error_code, null as transaction_type, a.tpn, a.term_id, null as location_id, null as location_name, null as terminal_id, null as normalized_transaction_id, null as trailer_load_id, null as amount, null as units, null as occurred_at, a.created_at as received_at, a.created_at as last_received_at, null as processed_at, 1 as delivery_count, a.request_id, a.processing_stage, a.http_status");
+            ->selectRaw("'attempt' as kind, a.id as row_id, a.provider_event_id, a.provider_transaction_id, null as event_type, a.request_type, CASE WHEN a.http_status >= 500 THEN 'failed' ELSE 'rejected' END as status, a.code as error_code, null as transaction_type, a.tpn, a.term_id, null as location_id, null as location_name, null as terminal_id, null as normalized_transaction_id, null as trailer_load_id, null as amount, null as units, null as occurred_at, a.created_at as received_at, a.created_at as last_received_at, null as processed_at, 1 as delivery_count, a.request_id, a.processing_stage, a.http_status, a.comparison_reason");
 
         if (! empty($filters['start_date'])) {
             $start = CarbonImmutable::parse($filters['start_date'], 'America/Chicago')->startOfDay()->utc();
@@ -44,6 +44,9 @@ class IpospaysTransactionReportService
         if (! empty($filters['status'])) {
             $rows->where('r.status', $filters['status']);
         }
+        if (! empty($filters['request_type'])) {
+            $rows->where('r.request_type', $filters['request_type']);
+        }
         if (! empty($filters['transaction_type'])) {
             $rows->where('r.transaction_type', $filters['transaction_type']);
         }
@@ -62,7 +65,8 @@ class IpospaysTransactionReportService
     {
         $row = DB::query()->fromSub($this->query($filters), 'filtered')
             ->selectRaw("COUNT(DISTINCT CASE WHEN kind = 'event' AND event_type = 'Transaction' THEN provider_transaction_id END) as total_transactions")
-            ->selectRaw('COUNT(DISTINCT CASE WHEN normalized_transaction_id IS NOT NULL THEN normalized_transaction_id END) as successfully_processed_transactions')
+            ->selectRaw("COUNT(DISTINCT CASE WHEN kind = 'event' AND request_type = 'N' AND status = 'processed' THEN normalized_transaction_id END) as successfully_processed_transactions")
+            ->selectRaw("SUM(CASE WHEN kind = 'event' AND request_type = 'U' AND status = 'duplicate' AND normalized_transaction_id IS NOT NULL THEN 1 ELSE 0 END) as linked_updates")
             ->selectRaw("SUM(CASE WHEN status IN ('failed', 'rejected', 'terminal_unknown', 'terminal_inactive', 'location_inactive') THEN 1 ELSE 0 END) as failed_rejected_requests")
             ->selectRaw("SUM(CASE WHEN status = 'conflict' THEN 1 ELSE 0 END) as conflicts")
             ->selectRaw("SUM(CASE WHEN status = 'duplicate' THEN 1 ELSE 0 END) as duplicates")
@@ -70,6 +74,7 @@ class IpospaysTransactionReportService
             ->first();
 
         $amounts = DB::query()->fromSub($this->query($filters), 'financial')
+            ->where('kind', 'event')->where('request_type', 'N')->where('status', 'processed')
             ->whereNotNull('normalized_transaction_id')
             ->groupBy('normalized_transaction_id')
             ->selectRaw("MAX(CASE WHEN transaction_type = 'sale' THEN amount ELSE -amount END) as signed_amount");
@@ -94,6 +99,7 @@ class IpospaysTransactionReportService
         return [
             'total_transactions' => (int) $row->total_transactions,
             'successfully_processed_transactions' => (int) $row->successfully_processed_transactions,
+            'linked_updates' => (int) $row->linked_updates,
             'failed_rejected_requests' => (int) $row->failed_rejected_requests,
             'conflicts' => (int) $row->conflicts,
             'duplicates' => (int) $row->duplicates,

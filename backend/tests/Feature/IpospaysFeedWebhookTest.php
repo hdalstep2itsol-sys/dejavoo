@@ -10,6 +10,7 @@ use App\Enums\TrailerLoadStatus;
 use App\Enums\UserRole;
 use App\Exceptions\NormalizedTransactionException;
 use App\Models\DejavooTerminal;
+use App\Models\IpospaysFeedAttempt;
 use App\Models\IpospaysFeedEvent;
 use App\Models\Location;
 use App\Models\NormalizedTransaction;
@@ -21,6 +22,7 @@ use App\Services\IpospaysFeedDiagnosticObserver;
 use App\Services\IpospaysFeedFailureAlerter;
 use App\Services\IpospaysFeedPayloadMapper;
 use App\Services\IpospaysFeedProcessor;
+use App\Services\IpospaysFeedUpdateComparator;
 use App\Services\IpospaysTerminalResolver;
 use App\Services\LocationPriceService;
 use App\Services\NormalizedTransactionService;
@@ -704,6 +706,7 @@ class IpospaysFeedWebhookTest extends TestCase
             app(IpospaysTerminalResolver::class),
             $racingService,
             app(IpospaysFeedFailureAlerter::class),
+            app(IpospaysFeedUpdateComparator::class),
         );
         $result = $processor->process($this->mapped(
             providerEventId: 'EVENT-TX-RACE',
@@ -931,6 +934,66 @@ class IpospaysFeedWebhookTest extends TestCase
             ->assertOk()->assertJsonPath('code', 'duplicate');
         $this->assertDatabaseCount('normalized_transactions', 1);
         $this->assertSame('1.00000000', $load->refresh()->operationalUnits());
+    }
+
+    public function test_supplementary_update_without_amount_links_but_explicit_zero_remains_a_conflict(): void
+    {
+        [$location] = $this->operationalTerminal(['tpn' => 'observed-tpn', 'term_id' => 'observed-terminal-id']);
+        $load = $this->activeLoad($location);
+        $first = $this->confirmedProviderPayload();
+        $first['data']['amount'] = 40.0;
+        $this->postSigned($first)->assertOk()->assertJsonPath('code', 'processed');
+        $original = NormalizedTransaction::query()->sole();
+
+        $update = $first;
+        $update['id'] = 'supplementary-update';
+        $update['requestType'] = 'U';
+        unset($update['data']['amount'], $update['data']['termId'], $update['data']['txDate'], $update['data']['txTime']);
+        $update['data']['baseAmount'] = null;
+        $update['data']['deviceModel'] = 'TAS865';
+        $update['data']['customer'] = ['email' => 'private@example.test'];
+        $update['data']['cardToken'] = 'secret-card-token';
+        $this->postSigned($update)->assertOk()->assertJsonPath('code', 'duplicate');
+
+        $linked = IpospaysFeedEvent::query()->where('provider_event_id', 'supplementary-update')->sole();
+        $this->assertSame($original->id, $linked->normalized_transaction_id);
+        $this->assertSame($load->id, $original->trailer_load_id);
+        $this->assertNull($linked->business_amount);
+        $this->assertDatabaseCount('normalized_transactions', 1);
+        $this->assertSame('2.00000000', $load->refresh()->operationalUnits());
+
+        $linkedAttempt = IpospaysFeedAttempt::query()->where('provider_event_id', 'supplementary-update')->sole();
+        $linkedJson = json_decode($linkedAttempt->sanitized_payload, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayNotHasKey('amount', $linkedJson['data']);
+        $this->assertNull($linkedJson['data']['baseAmount'] ?? null);
+        $this->assertSame('TAS865', $linkedJson['data']['deviceModel']);
+        $this->assertStringNotContainsString('private@example.test', $linkedAttempt->sanitized_payload);
+        $this->assertStringNotContainsString('secret-card-token', $linkedAttempt->sanitized_payload);
+        $this->assertSame(64, strlen($linkedAttempt->payload_sha256));
+        $this->assertGreaterThan(0, $linkedAttempt->payload_bytes);
+
+        $conflict = $update;
+        $conflict['id'] = 'zero-update';
+        $conflict['data']['amount'] = 0.0;
+        $this->postSigned($conflict)->assertStatus(422)->assertJsonPath('code', 'conflict');
+        $failedAttempt = IpospaysFeedAttempt::query()->where('provider_event_id', 'zero-update')->sole();
+        $this->assertDatabaseHas('ipospays_feed_events', ['provider_event_id' => 'zero-update', 'error_code' => 'update_transaction_conflict']);
+        $this->assertSame('amount_mismatch', $failedAttempt->comparison_reason);
+        $this->assertSame('40.00', $failedAttempt->comparison_details['original']);
+        $this->assertSame('0.00', $failedAttempt->comparison_details['incoming']);
+        $this->assertDatabaseCount('normalized_transactions', 1);
+        $this->assertSame('2.00000000', $load->refresh()->operationalUnits());
+
+        $owner = User::factory()->create(['role' => UserRole::OwnerAdmin]);
+        $conflictEvent = IpospaysFeedEvent::query()->where('provider_event_id', 'zero-update')->sole();
+        $this->actingAs($owner)->getJson("/api/admin/transaction-reports/event/{$conflictEvent->id}")
+            ->assertOk()
+            ->assertJsonPath('related_original.id', $original->id)
+            ->assertJsonPath('recorded_attempts.0.comparison_reason', 'amount_mismatch')
+            ->assertJsonPath('recorded_attempts.0.comparison_details.original', '40.00')
+            ->assertJsonPath('recorded_attempts.0.comparison_details.incoming', '0.00')
+            ->assertJsonPath('recorded_attempts.0.sanitized_payload.data.amount', 0)
+            ->assertJsonMissing(['private@example.test', 'secret-card-token']);
     }
 
     public function test_update_with_only_one_transaction_time_field_is_invalid(): void
