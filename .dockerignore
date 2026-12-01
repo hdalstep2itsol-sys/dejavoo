@@ -4,6 +4,15 @@ backend/.env
 backend/vendor
 backend/bootstrap/cache/*.php
 backend/storage/logs/*
+backend/tests
+backend/.phpunit.cache
+backend/.phpunit.result.cache
 frontend/.env.local
 frontend/node_modules
 frontend/.next
+frontend/out
+frontend/tests
+frontend/*.tsbuildinfo
+*.log
+*.tmp
+*.bak
