@@ -53,6 +53,10 @@ class TrailerLoadReportService
             $query->where('location_id', $filters['location_id']);
         }
 
+        if (! empty($filters['history_only'])) {
+            $query->where('status', '!=', TrailerLoadStatus::Active->value);
+        }
+
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }

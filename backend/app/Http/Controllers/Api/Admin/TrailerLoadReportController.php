@@ -8,7 +8,7 @@ use App\Http\Requests\Admin\TrailerLoadReportRequest;
 use App\Http\Resources\TrailerLoadReportResource;
 use App\Models\Location;
 use App\Models\User;
-use App\Services\SimpleXlsxWriter;
+use App\Services\ReportXlsxExporter;
 use App\Services\TrailerLoadReportService;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -65,11 +65,19 @@ class TrailerLoadReportController extends Controller
     public function xlsx(
         TrailerLoadReportRequest $request,
         TrailerLoadReportService $reports,
-        SimpleXlsxWriter $writer,
+        ReportXlsxExporter $writer,
     ): BinaryFileResponse {
-        $loads = $reports->query($this->filters($request))->get();
-        $rows = $loads->map(fn ($load) => $reports->exportRow($load))->all();
-        $path = $writer->write($reports->headers(), $rows);
+        $rows = (function () use ($reports, $request) {
+            foreach ($reports->query($this->filters($request))->lazy(200) as $load) {
+                yield $reports->exportRow($load);
+            }
+        })();
+        $filters = $this->filters($request);
+        $locationLabel = empty($filters['location_id']) ? 'All locations' : Location::query()->findOrFail($filters['location_id'])->name;
+        $path = $writer->write('Spring Back Trailer Loads', $reports->headers(), $rows, [
+            'Load started: '.($filters['start_date'] ?? 'All time').' to '.($filters['end_date'] ?? 'All time'),
+            'Location: '.$locationLabel,
+        ]);
 
         return response()->download($path, $this->filename('xlsx'), [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

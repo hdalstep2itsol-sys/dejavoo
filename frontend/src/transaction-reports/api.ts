@@ -23,11 +23,11 @@ export function getTransactionDetail(kind: "event" | "attempt", id: number, atte
   return apiRequest(`/api/admin/transaction-reports/${kind}/${id}?attempt_page=${attemptPage}`);
 }
 
-export async function downloadTransactionReport(filters: TransactionFilters): Promise<void> {
-  const response = await fetch(`${API_URL}/api/admin/transaction-reports/export/csv?${queryString(filters)}`, {
+export async function downloadTransactionReport(filters: TransactionFilters, format: "csv" | "xlsx" = "csv"): Promise<void> {
+  const response = await fetch(`${API_URL}/api/admin/transaction-reports/export/${format}?${queryString(filters)}`, {
     credentials: "include",
     cache: "no-store",
-    headers: { Accept: "text/csv" },
+    headers: { Accept: format === "csv" ? "text/csv" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
   });
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as { message?: string };
@@ -36,7 +36,7 @@ export async function downloadTransactionReport(filters: TransactionFilters): Pr
   const url = URL.createObjectURL(await response.blob());
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = "transaction-reports.csv";
+  anchor.download = format === "csv" ? "transaction-reports.csv" : "springback-transactions.xlsx";
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

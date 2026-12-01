@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { History, ArrowRight } from "lucide-react";
+import { History, ArrowRight, FileSpreadsheet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getAdminLoadHistory } from "@/dashboards/api";
 import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
 import type { LoadHistoryData } from "@/dashboards/types";
 import { requestErrorMessage } from "@/locations/errors";
+import { downloadTrailerLoadReport } from "@/reports/api";
 import type { TrailerLoadStatus } from "@/trailer-loads/types";
 import "@/design/operations-theme.css";
 
@@ -18,6 +19,13 @@ export default function AdminLoadHistoryPage() {
   const [status, setStatus] = useState<Exclude<TrailerLoadStatus, "active"> | "">("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  async function exportExcel() {
+    setExporting(true); setError("");
+    try { await downloadTrailerLoadReport("xlsx", { locationId, status, startDate: "", endDate: "", driverId: "" }, true); }
+    catch (caught) { setError(requestErrorMessage(caught)); }
+    finally { setExporting(false); }
+  }
   useEffect(() => {
     let cancelled = false;
     void getAdminLoadHistory({ locationId, status }).then((result) => { if (!cancelled) { setData(result); setError(""); } }).catch((caught) => { if (!cancelled) setError(requestErrorMessage(caught)); }).finally(() => { if (!cancelled) setLoading(false); });
@@ -26,7 +34,7 @@ export default function AdminLoadHistoryPage() {
 
   return (
     <main className="operations-theme min-h-screen px-5 py-8 sm:px-8 lg:px-10"><div className="mx-auto max-w-[1500px]">
-      <p className="eyebrow">Operations / archive</p><h1 className="page-title">Load History</h1><p className="page-description">Closed trailer cycles across locations. Variance is actual count minus operational units.</p>
+      <p className="eyebrow">Operations / archive</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="page-title">Load History</h1><button type="button" onClick={exportExcel} disabled={exporting} className="inline-flex items-center gap-2 rounded-xl bg-[#356B45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#285837] disabled:opacity-50"><FileSpreadsheet className="size-4" />{exporting ? "Preparing Excel…" : "Export Excel"}</button></div><p className="page-description">Closed trailer cycles across locations. Variance is actual count minus operational units.</p>
       <div className="panel mt-7 flex flex-wrap items-end gap-3 p-4 sm:p-5"><label className="filter-label">Location<select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="field min-w-48"><option value="">All locations</option>{data.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label><label className="filter-label">Status<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="field min-w-48"><option value="">All historical statuses</option><option value="pending_warehouse_count">Pending warehouse count</option><option value="completed">Completed</option></select></label><div className="ml-auto flex items-center gap-2 text-sm text-[#6B756F]"><History className="size-4 text-[#356B45]" />{data.loads.length} loads shown</div></div>
       {error && <p role="alert" className="error-banner">{error}</p>}
       <section className="panel mt-6 overflow-hidden" aria-label="Historical loads">

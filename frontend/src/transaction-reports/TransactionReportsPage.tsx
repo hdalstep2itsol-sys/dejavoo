@@ -87,10 +87,10 @@ export function TransactionReportsPage() {
     navigate(empty, 1);
   }
 
-  async function exportCsv() {
+  async function exportReport(format: "csv" | "xlsx") {
     setExporting(true);
     setError("");
-    try { await downloadTransactionReport(filters); }
+    try { await downloadTransactionReport(filters, format); }
     catch (caught) { setError(requestErrorMessage(caught)); }
     finally { setExporting(false); }
   }
@@ -106,7 +106,7 @@ export function TransactionReportsPage() {
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">Transaction Reports</h1>
             <p className="mt-2 max-w-2xl text-sm text-[#6B756F]">Review payments and delivery issues. Supplementary Dejavoo updates do not create another payment.</p>
           </div>
-          <button type="button" onClick={exportCsv} disabled={exporting || loading} className="phase-four-secondary"><Download className="size-4" />{exporting ? "Preparing CSV…" : "Export filtered CSV"}</button>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={() => exportReport("csv")} disabled={exporting || loading} className="phase-four-secondary"><Download className="size-4" />Export filtered CSV</button><button type="button" onClick={() => exportReport("xlsx")} disabled={exporting || loading} className="phase-four-primary"><Download className="size-4" />{exporting ? "Preparing export…" : "Export Excel"}</button></div>
         </header>
 
         {summary && <section aria-label="Report summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -31,6 +31,7 @@ class TrailerLoadReportRequest extends FormRequest
             ],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'history_only' => ['nullable', 'boolean'],
         ];
     }
 }

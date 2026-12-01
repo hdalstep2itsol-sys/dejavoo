@@ -144,7 +144,8 @@ class TrailerLoadReportTest extends TestCase
         $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
         $this->assertIsString($sheet);
         $this->assertStringContainsString('Location', $sheet);
-        $this->assertStringNotContainsString('Empty Location', $sheet);
+        $this->assertStringContainsString('Location: Empty Location', $sheet);
+        $this->assertStringNotContainsString('<row r="5"', $sheet);
         $zip->close();
     }
 

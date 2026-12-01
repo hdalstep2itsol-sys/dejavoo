@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\DriverController;
 use App\Http\Controllers\Api\Admin\LocationController;
 use App\Http\Controllers\Api\Admin\LocationPriceHistoryController;
 use App\Http\Controllers\Api\Admin\NormalizedTransactionController;
+use App\Http\Controllers\Api\Admin\OperationsReportController;
 use App\Http\Controllers\Api\Admin\TrailerLoadAdjustmentController;
 use App\Http\Controllers\Api\Admin\TrailerLoadCommitmentController;
 use App\Http\Controllers\Api\Admin\TrailerLoadController;
@@ -55,12 +56,16 @@ Route::prefix('admin')
             ->name('admin.load-history');
         Route::get('/reports', [TrailerLoadReportController::class, 'index'])
             ->name('admin.reports.index');
+        Route::get('/operations-reports', [OperationsReportController::class, 'index'])->name('admin.operations-reports.index');
+        Route::get('/operations-reports/export/xlsx', [OperationsReportController::class, 'xlsx'])->name('admin.operations-reports.xlsx');
+        Route::get('/operations-reports/export/csv', [OperationsReportController::class, 'csv'])->name('admin.operations-reports.csv');
         Route::get('/reports/export/csv', [TrailerLoadReportController::class, 'csv'])
             ->name('admin.reports.csv');
         Route::get('/reports/export/xlsx', [TrailerLoadReportController::class, 'xlsx'])
             ->name('admin.reports.xlsx');
         Route::get('/transaction-reports', [TransactionReportController::class, 'index'])->name('admin.transaction-reports.index');
         Route::get('/transaction-reports/export/csv', [TransactionReportController::class, 'csv'])->name('admin.transaction-reports.csv');
+        Route::get('/transaction-reports/export/xlsx', [TransactionReportController::class, 'xlsx'])->name('admin.transaction-reports.xlsx');
         Route::get('/transaction-reports/{kind}/{id}', [TransactionReportController::class, 'show'])->name('admin.transaction-reports.show');
 
         Route::get('/drivers', [DriverController::class, 'index'])->name('admin.drivers.index');

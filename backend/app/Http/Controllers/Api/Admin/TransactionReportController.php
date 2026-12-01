@@ -8,10 +8,14 @@ use App\Models\IpospaysFeedEvent;
 use App\Models\Location;
 use App\Models\NormalizedTransaction;
 use App\Services\IpospaysTransactionReportService;
+use App\Services\OperationsReportService;
+use App\Services\ReportXlsxExporter;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TransactionReportController extends Controller
@@ -127,6 +131,37 @@ class TransactionReportController extends Controller
             }
             fclose($output);
         }, 'transaction-reports.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function xlsx(Request $request, OperationsReportService $operations, ReportXlsxExporter $exporter): BinaryFileResponse
+    {
+        $filters = $this->filters($request);
+        $matchedIds = $this->reports->query($filters)
+            ->where('r.request_type', 'N')
+            ->where('r.status', 'processed')
+            ->whereNotNull('r.normalized_transaction_id')
+            ->select('r.normalized_transaction_id')->distinct();
+        $rows = (function () use ($matchedIds, $operations) {
+            $query = DB::table('normalized_transactions as n')
+                ->join('locations as l', 'l.id', '=', 'n.location_id')
+                ->leftJoin('dejavoo_terminals as t', 't.id', '=', 'n.dejavoo_terminal_id')
+                ->whereIn('n.id', $matchedIds)
+                ->select('n.id', 'n.occurred_at', 'l.name as location_name', 'n.external_transaction_id', 'n.transaction_type', 'n.business_amount', 'n.unit_delta', 't.tpn', 't.term_id', 'n.trailer_load_id')
+                ->orderBy('n.id');
+            foreach ($query->cursor() as $record) {
+                yield $operations->row('transactions', $record);
+            }
+        })();
+        $locationLabel = empty($filters['location_id']) ? 'All locations' : Location::query()->findOrFail($filters['location_id'])->name;
+        $path = $exporter->write('Spring Back Transactions', OperationsReportService::HEADERS['transactions'], $rows, [
+            'FEED received: '.($filters['start_date'] ?? 'All time').' to '.($filters['end_date'] ?? 'All time').' (America/Chicago)',
+            'Location: '.$locationLabel,
+            'Source: unique normalized transactions matching the selected FEED filters',
+        ]);
+
+        return response()->download($path, 'springback-transactions-'.now()->format('Y-m-d').'.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 
     /** @return array<string, mixed> */

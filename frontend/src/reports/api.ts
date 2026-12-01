@@ -23,8 +23,9 @@ export async function getTrailerLoadReport(
 export async function downloadTrailerLoadReport(
   format: "csv" | "xlsx",
   filters: ReportFilters,
+  historyOnly = false,
 ): Promise<void> {
-  const query = queryString(filters);
+  const query = `${queryString(filters)}${historyOnly ? "&history_only=1" : ""}`;
   const response = await fetch(`${API_URL}/api/admin/reports/export/${format}?${query}`, {
     credentials: "include",
     cache: "no-store",

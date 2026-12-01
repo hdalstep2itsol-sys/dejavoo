@@ -31,6 +31,7 @@ class AdminTransactionReportTest extends TestCase
         foreach ([$driver, $warehouse] as $user) {
             $this->actingAs($user)->getJson('/api/admin/transaction-reports')->assertForbidden();
             $this->actingAs($user)->get('/api/admin/transaction-reports/export/csv')->assertForbidden();
+            $this->actingAs($user)->get('/api/admin/transaction-reports/export/xlsx')->assertForbidden();
             $this->actingAs($user)->getJson('/api/admin/transaction-reports/event/1')->assertForbidden();
         }
     }
@@ -119,6 +120,20 @@ class AdminTransactionReportTest extends TestCase
             ->assertOk()->streamedContent();
         $this->assertStringContainsString('event-ignored-update', $csv);
         $this->assertStringNotContainsString('event-safe-update', $csv);
+        $xlsx = $this->actingAs($owner)->get('/api/admin/transaction-reports/export/xlsx?location_id='.$location->id)->assertOk()->assertDownload();
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($xlsx->baseResponse->getFile()->getPathname()) === true);
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        $this->assertIsString($sheet);
+        $this->assertSame(1, substr_count($sheet, '<t>tx-safe-1</t>'));
+        $this->assertStringNotContainsString('event-safe-update', $sheet);
+        $ignoredXlsx = $this->actingAs($owner)->get('/api/admin/transaction-reports/export/xlsx?status=ignored')->assertOk();
+        $this->assertTrue($zip->open($ignoredXlsx->baseResponse->getFile()->getPathname()) === true);
+        $ignoredSheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        $this->assertIsString($ignoredSheet);
+        $this->assertStringNotContainsString('tx-safe-1', $ignoredSheet);
     }
 
     public function test_pre_event_auth_rejection_is_safely_recorded_and_filterable(): void
