@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { useAuth } from "@/auth/AuthProvider";
 import { requestErrorMessage } from "@/locations/errors";
+import { AdminDashboardShell } from "./AdminDashboardShell";
 
 const navigation = [
   ["Dashboard", "/admin"],
@@ -40,6 +41,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ProtectedRoute allowedRole="owner_admin">
+      {pathname === "/admin" ? (
+        <AdminDashboardShell userName={user?.name ?? "Owner / Admin"} loggingOut={loggingOut} error={error} onLogout={() => void handleLogout()}>
+          {children}
+        </AdminDashboardShell>
+      ) : (
       <div className="min-h-screen bg-slate-950 text-slate-100 lg:flex">
         <aside className="border-b border-slate-800 bg-slate-900/90 px-4 py-5 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r lg:px-5">
           <Link href="/admin" className="text-xl font-bold tracking-tight text-white">
@@ -79,6 +85,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </aside>
         <div className="min-w-0 flex-1">{children}</div>
       </div>
+      )}
     </ProtectedRoute>
   );
 }
