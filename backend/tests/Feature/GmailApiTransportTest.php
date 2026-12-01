@@ -93,10 +93,10 @@ class GmailApiTransportTest extends TestCase
         $this->assertStringContainsString('To: operations@example.test', $mime);
         $this->assertStringContainsString('Spring Back Logistics Hub', $mime);
         $this->assertStringContainsString(self::SENDER, $mime);
-        $this->assertStringContainsString('Subject: Trailer threshold reached: Nashville', $mime);
+        $this->assertStringContainsString('Subject: Trailer Ready for Pickup', $mime);
         $this->assertStringContainsString('Content-Type: text/plain', $mime);
         $this->assertStringContainsString('Content-Type: text/html', $mime);
-        $this->assertStringContainsString('Operational units: 71.5', $decodedMime);
+        $this->assertStringContainsString('has reached 71.5 mattresses', $decodedMime);
 
         Http::assertSentCount(2);
     }

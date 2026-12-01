@@ -56,6 +56,15 @@ export interface TrailerLoad {
     email: string;
     is_active: boolean;
   } | null;
+  milestone_notifications?: {
+    id: number;
+    milestone: "early_warning" | "ready";
+    status: "pending" | "sent" | "failed";
+    units_at_trigger: string;
+    milestone_threshold: string;
+    recipient: { name: string; email: string; is_active: boolean } | null;
+    sent_at: string | null;
+  }[];
   created_at: string;
   updated_at: string;
 }

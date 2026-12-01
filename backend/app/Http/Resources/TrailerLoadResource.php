@@ -88,6 +88,20 @@ class TrailerLoadResource extends JsonResource
                     ]
                     : null,
             ),
+            'milestone_notifications' => $this->whenLoaded('milestoneNotifications', fn () => $this->milestoneNotifications->map(fn ($notification) => [
+                'id' => $notification->id,
+                'milestone' => $notification->milestone,
+                'status' => $notification->status,
+                'units_at_trigger' => $notification->units_at_trigger,
+                'milestone_threshold' => $notification->milestone_threshold,
+                'recipient' => $notification->recipient ? [
+                    'name' => $notification->recipient->name,
+                    'email' => $notification->recipient->email,
+                    'is_active' => (bool) $notification->recipient->is_active,
+                ] : null,
+                'sent_at' => $notification->sent_at?->toIso8601String(),
+            ]),
+            ),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

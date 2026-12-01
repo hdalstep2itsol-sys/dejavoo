@@ -40,13 +40,10 @@ class TrailerLoadThresholdReached extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Trailer threshold reached: {$this->locationName}")
-            ->greeting('Trailer threshold reached')
-            ->line("{$this->locationName} has reached or exceeded its haul threshold.")
-            ->line("Operational units: {$this->operationalUnits}")
-            ->line("Haul threshold: {$this->haulThreshold}")
-            ->line("Driver: {$this->driverName}")
-            ->line("Load ID: {$this->loadId}")
-            ->line('Open Spring Back Logistics Hub to review the active route.');
+            ->subject("Trailer Ready for Pickup — {$this->locationName}")
+            ->greeting($notifiable instanceof User ? "Hello {$notifiable->name}," : 'Hello,')
+            ->line("The trailer at {$this->locationName} has reached {$this->operationalUnits} mattresses and is now ready for pickup.")
+            ->line('Please arrange the trailer swap as appropriate.')
+            ->salutation('Spring Back Logistics Hub');
     }
 }

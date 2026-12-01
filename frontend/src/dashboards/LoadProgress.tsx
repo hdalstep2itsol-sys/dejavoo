@@ -1,6 +1,13 @@
 import { displayUnits, titleCase } from "./format";
 
-export function OperationalBadge({ status }: { status: "active" | "ready" }) {
+export function OperationalBadge({ status, units, threshold }: { status: "active" | "ready"; units?: string; threshold?: string }) {
+  const count = Number(units);
+  const limit = Number(threshold);
+  const excess = Number.isFinite(count) && Number.isFinite(limit) ? count - limit : 0;
+  const label = status === "ready"
+    ? excess > 0 ? `Ready — ${displayUnits(excess)} Over Threshold` : "Ready for Pickup"
+    : Number.isFinite(count) && count >= 60 ? "Almost Ready" : "Filling";
+
   return (
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -9,7 +16,7 @@ export function OperationalBadge({ status }: { status: "active" | "ready" }) {
           : "bg-cyan-950 text-cyan-300"
       }`}
     >
-      {titleCase(status)}
+      {units !== undefined && threshold !== undefined ? label : titleCase(status)}
     </span>
   );
 }
@@ -20,7 +27,7 @@ export function LoadProgress({ percentage }: { percentage: string }) {
 
   return (
     <div className="min-w-28">
-      <div className="mb-1 text-sm font-medium">{displayUnits(percentage)}%</div>
+      <div className="mb-1 text-sm font-medium">{Math.round(visualWidth)}%</div>
       <div className="h-2 overflow-hidden rounded-full bg-slate-800">
         <div
           className="h-full rounded-full bg-cyan-400"

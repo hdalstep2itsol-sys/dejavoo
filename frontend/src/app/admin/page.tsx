@@ -213,6 +213,8 @@ export default function AdminPage() {
                           {load ? (
                             <OperationalBadge
                               status={load.operational_status}
+                              units={load.operational_units}
+                              threshold={location.haul_threshold}
                             />
                           ) : (
                             "—"

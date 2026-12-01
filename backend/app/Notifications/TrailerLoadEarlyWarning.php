@@ -38,13 +38,10 @@ class TrailerLoadEarlyWarning extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Trailer approaching threshold: {$this->locationName}")
-            ->greeting('Trailer early warning')
-            ->line("{$this->locationName} has reached its configured early warning threshold.")
-            ->line("Operational units: {$this->operationalUnits}")
-            ->line("Early warning: {$this->warningThreshold}")
-            ->line("Haul threshold: {$this->haulThreshold}")
-            ->line("Driver: {$this->driverName}")
-            ->line("Load ID: {$this->loadId}");
+            ->subject("Trailer Almost Ready — {$this->locationName}")
+            ->greeting("Hello {$notifiable->name},")
+            ->line("The trailer at {$this->locationName} has reached {$this->operationalUnits} mattresses and is approaching the pickup threshold of {$this->haulThreshold}.")
+            ->line('Please keep this location in mind for upcoming pickup planning.')
+            ->salutation('Spring Back Logistics Hub');
     }
 }

@@ -252,7 +252,7 @@ function RouteCard({
     <article className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
       <h3 className="text-xl font-semibold">{load.location?.name}</h3>
       <div className="mt-3 flex flex-wrap items-center gap-4">
-        <OperationalBadge status={load.operational_status} />
+        <OperationalBadge status={load.operational_status} units={load.operational_units} threshold={load.location?.haul_threshold} />
         <LoadProgress percentage={load.progress_percentage} />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">

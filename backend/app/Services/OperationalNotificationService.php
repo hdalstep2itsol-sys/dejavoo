@@ -5,16 +5,18 @@ namespace App\Services;
 use App\Enums\LocationRouteType;
 use App\Enums\TrailerLoadStatus;
 use App\Enums\UserRole;
+use App\Jobs\SendTrailerLoadMilestoneNotification;
 use App\Models\Location;
 use App\Models\TrailerLoad;
+use App\Models\TrailerLoadMilestoneNotification;
 use App\Models\User;
 use App\Notifications\RouteAssignmentNotice;
-use App\Notifications\TrailerLoadEarlyWarning;
-use App\Notifications\TrailerLoadThresholdReached;
 use App\Notifications\WarehouseCountConfirmed;
 use App\Notifications\WarehouseLoadPending;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 class OperationalNotificationService
 {
@@ -30,23 +32,69 @@ class OperationalNotificationService
         $previous = bcsub($units, $unitDelta, 8);
         $haul = (string) $load->location->haul_threshold;
         $warning = $load->location->early_warning_threshold;
-        $driverName = $load->committedDriver?->name ?? 'Unclaimed';
-        $recipients = fn () => $this->loadRecipients($load);
+        if ($warning === null && bccomp($haul, '60', 8) > 0) {
+            $warning = '60.00';
+        }
 
         if ($warning !== null && $load->early_warning_notified_at === null
             && bccomp($previous, (string) $warning, 8) < 0
             && bccomp($units, (string) $warning, 8) >= 0) {
             $load->update(['early_warning_notified_at' => now()]);
-            DB::afterCommit(fn () => Notification::send($recipients(), new TrailerLoadEarlyWarning(
-                $load->getKey(), $load->location->name, $units, (string) $warning, $haul, $driverName,
-            )));
+            $this->recordMilestone($load, 'early_warning', $units, (string) $warning);
         }
 
         if ($load->threshold_notified_at === null && bccomp($units, $haul, 8) >= 0) {
             $load->update(['threshold_notified_at' => now()]);
-            DB::afterCommit(fn () => Notification::send($recipients(), new TrailerLoadThresholdReached(
-                $load->getKey(), $load->location->name, $units, $haul, $driverName,
-            )));
+            $this->recordMilestone($load, 'ready', $units, $haul);
+        }
+    }
+
+    private function recordMilestone(TrailerLoad $load, string $milestone, string $units, string $milestoneThreshold): void
+    {
+        $drivers = $this->loadDriverRecipients($load)->filter(fn (User $user) => filled($user->email));
+        $recipients = $this->activeUsers([UserRole::OwnerAdmin])
+            ->merge($drivers)->filter(fn (User $user) => filled($user->email))->unique('id');
+        if ($drivers->isEmpty()) {
+            TrailerLoadMilestoneNotification::query()->firstOrCreate(
+                ['trailer_load_id' => $load->getKey(), 'milestone' => $milestone, 'recipient_key' => 'no_eligible_driver'],
+                [
+                    'recipient_user_id' => null, 'status' => 'pending', 'units_at_trigger' => $units,
+                    'milestone_threshold' => $milestoneThreshold,
+                    'location_name' => $load->location->name,
+                    'haul_threshold' => $load->location->haul_threshold,
+                ],
+            );
+        }
+
+        foreach ($recipients as $recipient) {
+            $record = TrailerLoadMilestoneNotification::query()->firstOrCreate(
+                [
+                    'trailer_load_id' => $load->getKey(),
+                    'milestone' => $milestone,
+                    'recipient_key' => 'user:'.$recipient->getKey(),
+                ],
+                [
+                    'recipient_user_id' => $recipient->getKey(), 'status' => 'pending',
+                    'units_at_trigger' => $units, 'milestone_threshold' => $milestoneThreshold,
+                    'location_name' => $load->location->name,
+                    'haul_threshold' => $load->location->haul_threshold,
+                ],
+            );
+
+            if (! $record->wasRecentlyCreated) {
+                continue;
+            }
+
+            DB::afterCommit(function () use ($record): void {
+                try {
+                    SendTrailerLoadMilestoneNotification::dispatch($record->getKey());
+                } catch (Throwable $exception) {
+                    Log::warning('Trailer milestone email queue dispatch failed', [
+                        'notification_id' => $record->getKey(),
+                        'exception_class' => $exception::class,
+                    ]);
+                }
+            });
         }
     }
 
@@ -113,20 +161,19 @@ class OperationalNotificationService
         });
     }
 
-    private function loadRecipients(TrailerLoad $load)
+    private function loadDriverRecipients(TrailerLoad $load)
     {
-        $users = $this->activeUsers([UserRole::OwnerAdmin]);
         $driverId = $load->committed_driver_id ?? ($load->location->route_type === LocationRouteType::Dedicated
             ? $load->location->dedicated_driver_id : null);
         if ($driverId !== null) {
-            return $users->merge(User::query()->whereKey($driverId)->where('role', UserRole::Driver->value)
-                ->where('is_active', true)->get())->unique('id');
+            return User::query()->whereKey($driverId)->where('role', UserRole::Driver->value)
+                ->where('is_active', true)->get();
         }
         if ($load->location->route_type === LocationRouteType::Open) {
-            return $users->merge($this->activeUsers([UserRole::Driver]))->unique('id');
+            return $this->activeUsers([UserRole::Driver]);
         }
 
-        return $users;
+        return collect();
     }
 
     private function activeUsers(array $roles)

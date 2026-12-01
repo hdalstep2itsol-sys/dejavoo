@@ -93,6 +93,11 @@ class TrailerLoad extends Model
         return $this->hasMany(TrailerLoadAdjustment::class);
     }
 
+    public function milestoneNotifications(): HasMany
+    {
+        return $this->hasMany(TrailerLoadMilestoneNotification::class);
+    }
+
     public function scopeWithUnitTotals(Builder $query): Builder
     {
         return $query
