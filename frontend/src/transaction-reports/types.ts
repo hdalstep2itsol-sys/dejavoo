@@ -1,4 +1,8 @@
 export type TransactionFilters = {
+  period?: "week" | "month" | "year" | "specific_month" | "custom" | "all";
+  month?: string;
+  issuesOnly?: boolean;
+  issueType?: "terminal" | "authentication" | "processing" | "conflict" | "";
   startDate: string;
   endDate: string;
   locationId: string;

@@ -1,6 +1,5 @@
-import { Suspense } from "react";
-import { TransactionReportDetailPage } from "@/transaction-reports/TransactionReportDetailPage";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <Suspense fallback={<p className="p-8 text-slate-400">Loading record…</p>}><TransactionReportDetailPage /></Suspense>;
+  redirect("/admin/reports?tab=health");
 }

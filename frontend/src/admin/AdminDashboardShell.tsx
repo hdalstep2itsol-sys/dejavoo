@@ -17,8 +17,7 @@ const navigation: Array<{ heading: string; links: Array<{ label: string; href: s
   ] },
   { heading: "Administration", links: [
     { label: "Users", href: "/admin/users", icon: "users" },
-    { label: "Load Reports", href: "/admin/reports", icon: "reports" },
-    { label: "Transaction Reports", href: "/admin/transaction-reports", icon: "transactions" },
+    { label: "Reports", href: "/admin/reports", icon: "reports" },
   ] },
 ];
 

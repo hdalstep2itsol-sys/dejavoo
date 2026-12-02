@@ -3,6 +3,10 @@ import type { TransactionDetail, TransactionFilters, TransactionReportResponse }
 
 export function queryString(filters: TransactionFilters, page?: number): string {
   const params = new URLSearchParams();
+  if (filters.period) params.set("period", filters.period);
+  if (filters.month) params.set("month", filters.month);
+  if (filters.issuesOnly) params.set("issues_only", "1");
+  if (filters.issueType) params.set("issue_type", filters.issueType);
   if (filters.startDate) params.set("start_date", filters.startDate);
   if (filters.endDate) params.set("end_date", filters.endDate);
   if (filters.locationId) params.set("location_id", filters.locationId);

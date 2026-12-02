@@ -22,6 +22,7 @@ class OperationsReportRequest extends FormRequest
             'end_date' => ['required_if:period,custom', 'nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'group_by' => ['nullable', Rule::in(['day', 'week', 'month'])],
+            'search' => ['nullable', 'string', 'max:191'],
             'scope' => ['nullable', Rule::in(['all', 'selected'])],
             'selected_ids' => ['required_if:scope,selected', 'array', 'max:500'],
             'selected_ids.*' => ['integer', 'min:1', 'distinct'],

@@ -170,12 +170,16 @@ class TransactionReportController extends Controller
         return $request->validate([
             'start_date' => ['nullable', 'date_format:Y-m-d'],
             'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'period' => ['nullable', Rule::in(['week', 'month', 'year', 'specific_month', 'custom', 'all'])],
+            'month' => ['required_if:period,specific_month', 'nullable', 'date_format:Y-m'],
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'terminal' => ['nullable', 'string', 'max:64'],
             'status' => ['nullable', Rule::in(['processed', 'duplicate', 'ignored', 'failed', 'rejected', 'conflict', 'unsupported', 'terminal_unknown', 'terminal_inactive', 'location_inactive', 'authenticated', 'pending_provider_mapping'])],
             'request_type' => ['nullable', Rule::in(['N', 'U'])],
             'transaction_type' => ['nullable', Rule::in(['sale', 'refund', 'void'])],
             'search' => ['nullable', 'string', 'max:191'],
+            'issues_only' => ['nullable', 'boolean'],
+            'issue_type' => ['nullable', Rule::in(['terminal', 'authentication', 'processing', 'conflict'])],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
     }

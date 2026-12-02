@@ -11,6 +11,7 @@ export interface OperationsFilters {
   endDate: string;
   locationId: string;
   groupBy: "day" | "week" | "month";
+  search?: string;
 }
 
 export interface OperationsReportResponse {
@@ -35,6 +36,7 @@ export function operationsQuery(filters: OperationsFilters, page?: number, selec
   if (filters.period === "specific_month") params.set("month", filters.month);
   if (filters.period === "custom") { params.set("start_date", filters.startDate); params.set("end_date", filters.endDate); }
   if (filters.locationId) params.set("location_id", filters.locationId);
+  if (filters.reportType === "transactions" && filters.search) params.set("search", filters.search);
   if (filters.reportType === "collection") params.set("group_by", filters.groupBy);
   if (page) params.set("page", String(page));
   if (selectedIds?.length) {

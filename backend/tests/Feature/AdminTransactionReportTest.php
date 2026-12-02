@@ -36,6 +36,26 @@ class AdminTransactionReportTest extends TestCase
         }
     }
 
+    public function test_client_issue_view_excludes_ignored_updates_and_settlements(): void
+    {
+        $owner = User::factory()->create(['role' => UserRole::OwnerAdmin]);
+        $location = Location::query()->create(['name' => 'Issue Site', 'unit_price' => '20.00', 'haul_threshold' => '70.00', 'route_type' => LocationRouteType::Open, 'is_active' => true]);
+        IpospaysFeedEvent::query()->create(['provider_event_id' => 'issue-1', 'provider_transaction_id' => 'tx-issue', 'event_type' => 'Transaction', 'request_type' => 'N', 'status' => 'terminal_unknown', 'error_code' => 'terminal_unknown', 'location_id' => $location->id, 'last_received_at' => now()]);
+        IpospaysFeedEvent::query()->create(['provider_event_id' => 'ignored-1', 'provider_transaction_id' => 'tx-ignored', 'event_type' => 'Transaction', 'request_type' => 'U', 'status' => 'ignored', 'error_code' => 'supplementary_update_ignored', 'last_received_at' => now()]);
+        IpospaysFeedEvent::query()->create(['provider_event_id' => 'settlement-1', 'event_type' => 'Settlement', 'status' => 'failed', 'error_code' => 'temporary_processing_failure', 'last_received_at' => now()]);
+
+        $query = '/api/admin/transaction-reports?issues_only=1&period=month';
+        $this->actingAs($owner)->getJson($query)->assertOk()->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.provider_transaction_id', 'tx-issue')
+            ->assertJsonPath('summary.failed_rejected_requests', 1)
+            ->assertJsonPath('summary.ignored_updates', 0);
+        $this->getJson($query.'&issue_type=terminal')->assertJsonPath('meta.total', 1);
+        $this->getJson($query.'&issue_type=conflict')->assertJsonPath('meta.total', 0);
+        $this->getJson($query.'&location_id='.$location->id)->assertJsonPath('meta.total', 1);
+        $this->getJson($query.'&status=failed')->assertJsonPath('meta.total', 0);
+        $this->assertStringNotContainsString('tx-ignored', $this->get('/api/admin/transaction-reports/export/csv?issues_only=1&period=month')->assertOk()->streamedContent());
+    }
+
     public function test_report_shows_financial_event_without_double_counting_duplicate_delivery(): void
     {
         $owner = User::factory()->create(['role' => UserRole::OwnerAdmin]);

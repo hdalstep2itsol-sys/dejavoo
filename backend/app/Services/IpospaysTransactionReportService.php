@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 class IpospaysTransactionReportService
 {
+    public function __construct(private readonly OperationsReportService $operations) {}
+
     /** @param array<string, mixed> $filters */
     public function query(array $filters): Builder
     {
@@ -23,6 +25,17 @@ class IpospaysTransactionReportService
             ->whereNull('a.feed_event_id')
             ->selectRaw("'attempt' as kind, a.id as row_id, a.provider_event_id, a.provider_transaction_id, null as event_type, a.request_type, CASE WHEN a.http_status >= 500 THEN 'failed' ELSE 'rejected' END as status, a.code as error_code, null as transaction_type, a.tpn, a.term_id, null as location_id, null as location_name, null as terminal_id, null as normalized_transaction_id, null as trailer_load_id, null as amount, null as units, null as occurred_at, a.created_at as received_at, a.created_at as last_received_at, null as processed_at, 1 as delivery_count, a.request_id, a.processing_stage, a.http_status, a.comparison_reason");
 
+        if (! empty($filters['period']) && $filters['period'] !== 'custom') {
+            [$start, $end] = $this->operations->bounds($filters);
+            if ($start) {
+                $events->where('e.created_at', '>=', $start);
+                $attempts->where('a.created_at', '>=', $start);
+            }
+            if ($end) {
+                $events->where('e.created_at', '<', $end);
+                $attempts->where('a.created_at', '<', $end);
+            }
+        }
         if (! empty($filters['start_date'])) {
             $start = CarbonImmutable::parse($filters['start_date'], 'America/Chicago')->startOfDay()->utc();
             $events->where('e.created_at', '>=', $start);
@@ -55,6 +68,19 @@ class IpospaysTransactionReportService
             $rows->where(fn (Builder $q) => $q->where('r.provider_transaction_id', 'like', "%{$search}%")
                 ->orWhere('r.provider_event_id', 'like', "%{$search}%")
                 ->orWhere('r.tpn', 'like', "%{$search}%"));
+        }
+        if (! empty($filters['issues_only'])) {
+            $rows->whereIn('r.status', ['failed', 'rejected', 'conflict', 'terminal_unknown', 'terminal_inactive', 'location_inactive'])
+                ->where(fn (Builder $q) => $q->whereNull('r.event_type')->orWhere('r.event_type', 'Transaction'));
+        }
+        if (! empty($filters['issue_type'])) {
+            match ($filters['issue_type']) {
+                'terminal' => $rows->whereIn('r.status', ['terminal_unknown', 'terminal_inactive', 'location_inactive']),
+                'authentication' => $rows->whereIn('r.error_code', ['basic_auth_missing', 'basic_auth_invalid', 'basic_auth_malformed', 'hmac_signature_missing', 'hmac_signature_invalid']),
+                'conflict' => $rows->where('r.status', 'conflict'),
+                'processing' => $rows->whereIn('r.status', ['failed', 'rejected'])
+                    ->where(fn (Builder $q) => $q->whereNull('r.error_code')->orWhereNotIn('r.error_code', ['basic_auth_missing', 'basic_auth_invalid', 'basic_auth_malformed', 'hmac_signature_missing', 'hmac_signature_invalid'])),
+            };
         }
 
         return $rows;

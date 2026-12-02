@@ -15,7 +15,7 @@ class OperationsReportService
 
     public const HEADERS = [
         'transactions' => ['Transaction Date/Time (CT)', 'Location', 'Transaction ID', 'Type', 'Amount (USD)', 'Mattress Units', 'TPN', 'Terminal ID', 'Load ID'],
-        'loads' => ['Location', 'Load ID', 'Status', 'Started (CT)', 'Swapped (CT)', 'Driver', 'Route Type', 'POS Units', 'Adjustment Units', 'Operational Units', 'Warehouse Actual', 'Variance', 'Confirmed (CT)'],
+        'loads' => ['Location', 'Load ID', 'Status', 'Started (CT)', 'Swapped (CT)', 'Driver', 'Route Type', 'POS Units', 'Adjustment Units', 'Operational Units', 'Warehouse Actual', 'Variance', 'Confirmed (CT)', 'Time to Swap'],
         'collection' => ['Period', 'Location', 'POS Units', 'Manual Adjustment Units', 'Operational Units'],
         'adjustments' => ['Date/Time (CT)', 'Location', 'Load ID', 'Unit Adjustment', 'Reason', 'Admin'],
         'warehouse' => ['Location', 'Load ID', 'Status', 'Started (CT)', 'Swapped (CT)', 'Estimated Units', 'Actual Count', 'Variance', 'Confirmed (CT)'],
@@ -74,6 +74,9 @@ class OperationsReportService
         if (! empty($filters['location_id'])) {
             $query->where($type === 'transactions' || $type === 'collection' ? 'n.location_id' : ($type === 'adjustments' ? 'load.location_id' : 'location_id'), $filters['location_id']);
         }
+        if ($type === 'transactions' && ! empty($filters['search'])) {
+            $query->where('n.external_transaction_id', 'like', '%'.addcslashes($filters['search'], '%_\\').'%');
+        }
         if ($type === 'warehouse') {
             $query->whereNotNull('swapped_at');
         }
@@ -105,6 +108,9 @@ class OperationsReportService
         }
         if (! empty($filters['location_id'])) {
             $query->where('n.location_id', $filters['location_id']);
+        }
+        if (! empty($filters['search'])) {
+            $query->where('n.external_transaction_id', 'like', '%'.addcslashes($filters['search'], '%_\\').'%');
         }
 
         $days = $start && $end ? $start->diffInDays($end) : null;
@@ -152,7 +158,10 @@ class OperationsReportService
         }
         $driver = $record->swappedBy ?? $record->committedDriver;
 
-        return [$record->location->name, (string) $record->id, $record->status->value, $this->local($record->started_at), $this->local($record->swapped_at), $driver?->name ?? '', $record->location->route_type->value, $record->calculatedUnits(), $record->manualAdjustmentUnits(), $record->operationalUnits(), (string) ($record->warehouse_actual_count ?? ''), (string) ($record->warehouseVariance() ?? ''), $this->local($record->warehouse_confirmed_at)];
+        $minutes = $record->swapped_at === null ? null : (int) $record->started_at->diffInMinutes($record->swapped_at);
+        $elapsed = $minutes === null ? '' : sprintf('%d days %d hours %d minutes', intdiv($minutes, 1440), intdiv($minutes % 1440, 60), $minutes % 60);
+
+        return [$record->location->name, (string) $record->id, $record->status->value, $this->local($record->started_at), $this->local($record->swapped_at), $driver?->name ?? '', $record->location->route_type->value, $record->calculatedUnits(), $record->manualAdjustmentUnits(), $record->operationalUnits(), (string) ($record->warehouse_actual_count ?? ''), (string) ($record->warehouseVariance() ?? ''), $this->local($record->warehouse_confirmed_at), $elapsed];
     }
 
     public function local(mixed $value): string
