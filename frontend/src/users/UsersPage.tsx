@@ -3,6 +3,7 @@
 import { Plus, Users, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { roleLabel } from "@/auth/types";
 import { requestErrorMessage } from "@/locations/errors";
 import { createUser, listUsers, setUserActive, updateUser } from "./api";
@@ -115,10 +116,10 @@ export function UsersPage() {
             </section>
           )}
 
-          <section className="phase-four-panel mt-6 overflow-hidden">
+          {!editing && <section className="phase-four-panel mt-6 overflow-hidden">
             <div className="flex items-center justify-between border-b border-[#DDE5DF] px-5 py-4"><div><h2 className="font-semibold">Staff directory</h2><p className="mt-1 text-sm text-[#6B756F]">{loading ? "Loading…" : `${users.length} accounts · ${users.filter((user) => user.is_active).length} active`}</p></div><Users className="size-5 text-[#356B45]" /></div>
             {loading ? (
-              <p role="status" className="p-8 text-center text-[#6B756F]">Loading users…</p>
+              <LoadingSpinner label="Loading users" className="p-8" />
             ) : users.length === 0 ? (
               <p className="p-8 text-center text-[#6B756F]">No users found.</p>
             ) : (
@@ -170,7 +171,7 @@ export function UsersPage() {
               </div>
               </>
             )}
-          </section>
+          </section>}
         </div>
         {confirmUser && <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#192D25]/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmUser(null); }}><div role="alertdialog" aria-modal="true" aria-labelledby="user-status-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><h2 id="user-status-title" className="text-xl font-semibold">{confirmUser.is_active ? "Deactivate" : "Activate"} {confirmUser.name}?</h2><p className="mt-3 text-sm leading-6 text-[#6B756F]">{confirmUser.is_active ? "This user will lose access. Historical assignments will remain recorded." : "This user will be able to sign in again."}</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setConfirmUser(null)} className="phase-four-secondary">Cancel</button><button type="button" disabled={saving} onClick={() => void toggleStatus(confirmUser)} className="phase-four-primary">{saving ? "Saving…" : "Confirm"}</button></div></div></div>}
       </main>

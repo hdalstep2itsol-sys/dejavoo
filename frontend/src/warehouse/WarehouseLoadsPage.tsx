@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardCheck, History, LogOut } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { useAuth } from "@/auth/AuthProvider";
 import { requestErrorMessage } from "@/locations/errors";
 import type { TrailerLoad } from "@/trailer-loads/types";
@@ -165,7 +166,7 @@ export function WarehouseLoadsPage() {
 
           <section id="pending-counts" className="mt-10 grid scroll-mt-6 gap-4" aria-label="Pending counts">
             {loading ? (
-              <p role="status" className="empty-panel">Loading pending loads...</p>
+              <LoadingSpinner label="Loading pending loads" className="empty-panel" />
             ) : loads.length === 0 ? (
               <p className="empty-panel">
                 No loads are awaiting warehouse count.
@@ -255,7 +256,7 @@ export function WarehouseLoadsPage() {
           <section id="recent-history" className="mt-10 scroll-mt-6">
             <h2 className="text-2xl font-semibold">Recently Confirmed by Me</h2>
             {loading ? (
-              <p role="status" className="empty-panel mt-4">Loading recent confirmations...</p>
+              <LoadingSpinner label="Loading recent confirmations" className="empty-panel mt-4" />
             ) : recentConfirmed.length === 0 ? (
               <p className="empty-panel mt-4">No recent confirmations.</p>
             ) : (

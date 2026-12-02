@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthProvider";
 import { roleHome } from "@/auth/types";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -18,8 +19,6 @@ export default function Home() {
   }, [loading, router, user]);
 
   return (
-    <main role="status" className="flex min-h-screen items-center justify-center bg-[#F5F7F5] text-sm text-[#6B756F]">
-      Checking your session…
-    </main>
+    <main className="min-h-screen bg-[#F5F7F5]"><LoadingSpinner label="Checking your session" className="min-h-screen" /></main>
   );
 }

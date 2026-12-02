@@ -12,6 +12,7 @@ import {
 } from "./api";
 import type { TrailerLoad, TrailerLoadStatus } from "./types";
 import { requestErrorMessage } from "@/locations/errors";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { LoadTransactions } from "@/transactions/LoadTransactions";
 import { ManualAdjustments } from "@/adjustments/ManualAdjustments";
 import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
@@ -195,7 +196,7 @@ export function TrailerLoadPanel({
       </p>
 
       {loading ? (
-        <p role="status" className="mt-4 text-[#6B756F]">Loading load cycles…</p>
+        <LoadingSpinner label="Loading load cycles" className="mt-4" />
       ) : currentLoad ? (
         <div>
           <div className="mt-5 rounded-2xl border border-[#DDE5DF] bg-[#F8FAF8] p-5 sm:p-6">

@@ -9,6 +9,7 @@ import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
 import { trailerStatusForUnits } from "@/dashboards/trailerStatus";
 import { listDrivers } from "@/locations/api";
 import { requestErrorMessage } from "@/locations/errors";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import type { DriverOption } from "@/locations/types";
 import { assignTrailerLoadDriver, removeTrailerLoadDriver } from "@/trailer-loads/api";
 import type { TrailerLoad } from "@/trailer-loads/types";
@@ -91,7 +92,7 @@ export default function AdminRoutesPage() {
       <div className="panel mt-6 p-4 sm:p-5"><div className="flex flex-wrap items-center gap-3"><label className="filter-label">Readiness<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="field"><option value="">All statuses</option><option value="filling">Filling</option><option value="almost_ready">Almost Ready</option><option value="ready_only">Ready (70–74)</option><option value="over">Over</option><option value="ready">Ready or Over (70+)</option><option value="active">Below Ready</option></select></label><label className="filter-label">Assignment<select value={assignmentFilter} onChange={(event) => setAssignmentFilter(event.target.value)} className="field"><option value="">All assignments</option><option value="unclaimed">Open / unclaimed</option></select></label><p className="ml-auto text-sm text-[#6B756F]">{visibleLoads.length} shown</p></div></div>
       {error && <p role="alert" className="error-banner">{error}</p>}
       <section className="mt-6 grid gap-4" aria-label="Current routes">
-        {loading ? <p role="status" className="empty-panel">Loading routes…</p> : visibleLoads.length === 0 ? <p className="empty-panel">No active routes match these filters.</p> : visibleLoads.map((load) => (
+        {loading ? <LoadingSpinner label="Loading routes" className="empty-panel" /> : visibleLoads.length === 0 ? <p className="empty-panel">No active routes match these filters.</p> : visibleLoads.map((load) => (
           <article key={load.id} className="panel p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow">{titleCase(load.location?.route_type ?? "open")} route · Load #{load.id}</p><h2 className="mt-1 text-xl font-semibold">{load.location?.name}</h2><p className="mt-1 text-sm text-[#6B756F]">Started {formatDateTime(load.started_at)}</p></div><OperationalBadge units={load.operational_units} /></div>
             <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4"><Detail label="Mattresses / threshold" value={`${displayUnits(load.operational_units)} / ${displayUnits(load.location?.haul_threshold ?? "0")}`} /><div><dt className="detail-label">Progress to 70</dt><dd className="mt-1"><LoadProgress units={load.operational_units} /></dd></div><Detail label="Committed driver" value={load.committed_driver ? `${load.committed_driver.name}${load.committed_driver.is_active ? "" : " (Inactive)"}` : "Unclaimed"} /><Detail label="Commitment" value={load.commitment_source ? titleCase(load.commitment_source) : "Available"} /></dl>

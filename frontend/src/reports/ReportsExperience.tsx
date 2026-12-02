@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Activity, Download, FileSpreadsheet, MapPin, ReceiptText } from "lucide-react";
 import { requestErrorMessage } from "@/locations/errors";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { getTransactionReport } from "@/transaction-reports/api";
 import type { TransactionFilters, TransactionReportResponse, TransactionRow } from "@/transaction-reports/types";
 import { downloadOperationsReport, getOperationsReport, type OperationsFilters, type OperationsReportResponse, type OperationsReportType } from "./operations";
@@ -107,7 +108,7 @@ export default function ReportsExperience() {
       <div className="flex items-end"><button type="submit" className="phase-four-secondary">Apply filters</button></div>
     </form>
     {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">{error}</p>}
-    {loading && <p role="status" className="phase-four-panel p-8 text-[#6B756F]">Loading report…</p>}
+    {loading && <LoadingSpinner label="Loading report" className="phase-four-panel p-8" />}
 
     {!loading && tab === "collection" && summary && <><section aria-label="Collection totals" className="grid gap-3 sm:grid-cols-3">{[
       { label: "Total Transactions", value: summary.total_transactions.toLocaleString(), icon: ReceiptText },

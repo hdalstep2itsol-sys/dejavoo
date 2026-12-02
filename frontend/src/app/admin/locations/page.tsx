@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, MapPin, Plus, X } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { createLocation, listDrivers, listLocations, setLocationActive } from "@/locations/api";
 import { requestErrorMessage } from "@/locations/errors";
 import { LocationForm } from "@/locations/LocationForm";
@@ -120,7 +121,7 @@ export default function LocationsPage() {
               <MapPin className="size-5 text-[#356B45]" aria-hidden="true" />
             </div>
             {loading ? (
-              <p role="status" className="px-6 py-12 text-center text-sm text-[#6B756F]">Loading locations…</p>
+              <LoadingSpinner label="Loading locations" className="px-6 py-12" />
             ) : locations.length === 0 ? (
               <div className="px-6 py-12 text-center"><p className="font-medium">No locations have been added.</p><p className="mt-1 text-sm text-[#6B756F]">Use Add location to create the first one.</p></div>
             ) : (

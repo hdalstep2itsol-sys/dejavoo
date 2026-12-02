@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { requestErrorMessage } from "@/locations/errors";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { listLocationPriceHistory } from "./api";
 import type { LocationPriceHistory } from "./types";
 
@@ -48,7 +49,7 @@ export function LocationPriceHistoryPanel({ locationId }: { locationId: number }
       {error ? (
         <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{error}</p>
       ) : loading ? (
-        <p role="status" className="mt-4 text-sm text-[#6B756F]">Loading price history…</p>
+        <LoadingSpinner label="Loading price history" className="mt-4" />
       ) : history.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-[#DDE5DF] p-5 text-sm text-[#6B756F]">No price history is recorded for this location.</p>
       ) : (

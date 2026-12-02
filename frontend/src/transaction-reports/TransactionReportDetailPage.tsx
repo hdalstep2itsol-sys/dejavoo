@@ -5,6 +5,7 @@ import { ArrowLeft, Copy, FileJson2 } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { requestErrorMessage } from "@/locations/errors";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { getTransactionDetail } from "./api";
 import type { TransactionDetail } from "./types";
 import "@/design/phase-four.css";
@@ -65,7 +66,7 @@ export function TransactionReportDetailPage() {
       {row && <dl className="mt-5 grid gap-4 border-t border-slate-800 pt-5 sm:grid-cols-2 lg:grid-cols-4"><Field label="Location" value={row.location_name ?? (detail?.related_original ? `Location #${detail.related_original.location_id}` : null)} /><Field label="Request" value={row.request_type === "N" ? "New transaction" : row.request_type === "U" ? "Additional details" : row.event_type} /><Field label="Amount" value={row.request_type === "U" ? "Not a new payment" : row.amount === null ? null : `$${row.amount}`} /><Field label="Received (CT)" value={row.received_at} /></dl>}
     </header>
 
-    {loading && <p role="status" className="text-slate-400">Loading record details…</p>}
+    {loading && <LoadingSpinner label="Loading record details" />}
     {error && <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-4 text-red-200">{error}</p>}
     {row && <>
       <section className="rounded-xl border border-slate-800 bg-slate-900 p-5"><h2 className="text-lg font-semibold">Payment information</h2><dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><Field label="Provider transaction ID" value={row.provider_transaction_id} /><Field label="Transaction type" value={human(row.transaction_type)} /><Field label="Original payment amount" value={detail?.related_original?.business_amount === undefined ? null : `$${detail.related_original.business_amount}`} /><Field label="Original payment time (CT)" value={detail?.related_original?.occurred_at} /><Field label="Normalized transaction" value={detail?.related_original?.id} /><Field label="Trailer / load" value={detail?.related_original?.trailer_load_id} /><Field label="Mattress-equivalent units" value={detail?.related_original?.unit_delta} /><Field label="TPN" value={row.tpn} /><Field label="Terminal ID" value={row.term_id ?? detail?.related_original?.terminal_id} /></dl>{!detail?.related_original && <p className="mt-4 text-sm text-amber-300">{row.error_code === "supplementary_update_original_missing" ? "Original N transaction not found. This update created no payment or mattress units; review whether the N delivery was received." : "No normalized payment is linked to this record."}</p>}</section>

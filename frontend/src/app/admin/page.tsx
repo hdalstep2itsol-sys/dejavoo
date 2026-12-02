@@ -7,6 +7,7 @@ import { displayUnits, titleCase } from "@/dashboards/format";
 import { trailerStatusForUnits, trailerStatusLabel, trailerVisualProgress } from "@/dashboards/trailerStatus";
 import type { AdminDashboardData } from "@/dashboards/types";
 import { PhaseOneIcon, type PhaseOneIconName } from "@/design/PhaseOneIcon";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { requestErrorMessage } from "@/locations/errors";
 
 const emptyDashboard: AdminDashboardData = {
@@ -104,7 +105,7 @@ export default function AdminPage() {
           </div>
 
           {loading ? (
-            <div role="status" className="rounded-2xl border border-[#DDE5DF] bg-white px-6 py-12 text-center text-sm text-[#6B756F]">Loading operations…</div>
+            <LoadingSpinner label="Loading operations" className="rounded-2xl border border-[#DDE5DF] bg-white px-6 py-12" />
           ) : dashboard.locations.length === 0 ? (
             <div className="rounded-2xl border border-[#DDE5DF] bg-white px-6 py-12 text-center text-sm text-[#6B756F]">No active locations.</div>
           ) : (

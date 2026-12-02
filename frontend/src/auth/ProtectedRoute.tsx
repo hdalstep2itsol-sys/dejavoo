@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { roleHome, type UserRole } from "./types";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 
 export function ProtectedRoute({
   allowedRole,
@@ -31,11 +32,7 @@ export function ProtectedRoute({
   }, [allowedRole, loading, router, user]);
 
   if (loading || !user || user.role !== allowedRole) {
-    return (
-      <main role="status" className="flex min-h-screen items-center justify-center bg-[#F5F7F5] text-sm text-[#6B756F]">
-        Checking your session…
-      </main>
-    );
+    return <main className="min-h-screen bg-[#F5F7F5]"><LoadingSpinner label="Checking your session" className="min-h-screen" /></main>;
   }
 
   return children;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { requestErrorMessage } from "@/locations/errors";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { listLoadTransactions } from "./api";
 import type { NormalizedTransaction } from "./types";
 
@@ -60,7 +61,7 @@ export function LoadTransactions({
       {error ? (
         <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{error}</p>
       ) : loading ? (
-        <p role="status" className="mt-4 text-sm text-[#6B756F]">Loading transactions…</p>
+        <LoadingSpinner label="Loading transactions" className="mt-4" />
       ) : transactions.length === 0 ? (
         <p className="mt-4 text-sm text-[#6B756F]">No normalized transactions for this load.</p>
       ) : (

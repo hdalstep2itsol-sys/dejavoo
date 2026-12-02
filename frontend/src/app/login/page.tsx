@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api";
 import { PhaseOneIcon } from "@/design/PhaseOneIcon";
 import { phaseOneFont } from "@/design/phaseOneFont";
 import { BrandLogo } from "@/design/BrandLogo";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -39,7 +40,7 @@ export default function LoginPage() {
   }
 
   if (loading || user) {
-    return <main className={`flex min-h-screen items-center justify-center bg-[#F5F7F5] text-[#356B45] ${phaseOneFont.className}`}><p role="status" className="text-sm font-medium">Checking your session…</p></main>;
+    return <main className={`min-h-screen bg-[#F5F7F5] ${phaseOneFont.className}`}><LoadingSpinner label="Checking your session" className="min-h-screen" /></main>;
   }
 
   return (

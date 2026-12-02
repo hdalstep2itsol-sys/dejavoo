@@ -5,6 +5,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import {
   getLocation,
   listDrivers,
@@ -123,7 +124,7 @@ export default function LocationDetailPage() {
           )}
 
           {loading ? (
-            <p role="status" className="mt-8 rounded-2xl border border-[#DDE5DF] bg-white p-8 text-sm text-[#6B756F]">Loading location…</p>
+            <LoadingSpinner label="Loading location" className="mt-8 rounded-2xl border border-[#DDE5DF] bg-white p-8" />
           ) : !location ? (
             <p className="mt-8 rounded-2xl border border-[#DDE5DF] bg-white p-8 text-sm text-[#6B756F]">Location could not be loaded.</p>
           ) : (

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { requestErrorMessage } from "@/locations/errors";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { createLoadAdjustment, listLoadAdjustments } from "./api";
 import type { TrailerLoadAdjustment } from "./types";
 
@@ -114,7 +115,7 @@ export function ManualAdjustments({
       )}
 
       {loading ? (
-        <p className="mt-4 text-sm text-slate-400">Loading adjustments...</p>
+        <LoadingSpinner label="Loading adjustments" className="mt-4" />
       ) : adjustments.length === 0 ? (
         <p className="mt-4 text-sm text-slate-400">No manual adjustments for this load.</p>
       ) : (

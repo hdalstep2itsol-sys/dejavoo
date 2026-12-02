@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Truck, Route, History, LogOut, ArrowRight } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
+import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { useAuth } from "@/auth/AuthProvider";
 import { requestErrorMessage } from "@/locations/errors";
 import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
@@ -196,7 +197,7 @@ export function DriverRoutesPage() {
           <section id="haul-history" className="mt-10 scroll-mt-6">
             <h2 className="text-2xl font-semibold">My Haul History</h2>
             {loading ? (
-              <p role="status" className="empty-panel mt-4">Loading haul history...</p>
+              <LoadingSpinner label="Loading haul history" className="empty-panel mt-4" />
             ) : history.length === 0 ? (
               <p className="empty-panel mt-4">No completed trailer swaps yet.</p>
             ) : (
@@ -236,7 +237,7 @@ function RouteSection({
     <section id={id} className="mt-10 scroll-mt-6">
       <h2 className="text-2xl font-semibold">{title}</h2>
       {loading ? (
-        <p role="status" className="empty-panel mt-4">Loading routes...</p>
+        <LoadingSpinner label="Loading routes" className="empty-panel mt-4" />
       ) : !hasChildren ? (
         <p className="empty-panel mt-4">
           {empty}
