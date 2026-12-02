@@ -71,6 +71,37 @@ class OperationsReportTest extends TestCase
         $this->assertStringNotContainsString('PAY-30', $selected);
     }
 
+    public function test_transaction_summary_reconciles_location_and_trend_totals_with_signed_units(): void
+    {
+        [$owner, $location, $load] = $this->fixtures();
+        $other = Location::query()->create(['name' => 'Second Site', 'unit_price' => '25.00', 'haul_threshold' => '70', 'route_type' => LocationRouteType::Open, 'is_active' => true]);
+        $otherLoad = $this->load($owner, $other);
+        $this->transaction($location, $load, '2026-11-01 04:30:00', 'OCTOBER', 'sale', '20.00', '1.00000000');
+        $this->transaction($location, $load, '2026-11-01 06:30:00', 'NOV-SALE', 'sale', '20.00', '1.00000000');
+        $this->transaction($location, $load, '2026-11-01 08:30:00', 'NOV-REFUND', 'refund', '10.00', '-0.50000000');
+        $this->transaction($other, $otherLoad, '2026-11-02 08:30:00', 'NOV-VOID', 'void', '25.00', '-1.00000000');
+
+        $query = '/api/admin/operations-reports?report_type=transactions&period=specific_month&month=2026-11';
+        $summary = $this->actingAs($owner)->getJson($query)->assertOk()->json('transaction_summary');
+        $this->assertSame(3, $summary['total_transactions']);
+        $this->assertSame('-0.50000000', $summary['mattress_units']);
+        $this->assertSame(2, $summary['locations_with_activity']);
+        $this->assertSame(3, array_sum(array_column($summary['by_location'], 'transactions')));
+        $this->assertSame(3, array_sum(array_column($summary['trend'], 'transactions')));
+        $this->assertSame('0.50000000', $summary['by_location'][0]['mattress_units']);
+        $this->assertSame('-1.00000000', $summary['by_location'][1]['mattress_units']);
+        $this->assertSame('day', $summary['trend_group_by']);
+
+        $filtered = $this->getJson($query.'&location_id='.$other->id)->assertOk()->json('transaction_summary');
+        $this->assertSame(1, $filtered['total_transactions']);
+        $this->assertSame('-1.00000000', $filtered['mattress_units']);
+        $this->assertSame(1, $filtered['locations_with_activity']);
+        $this->assertSame(1, count($filtered['trend']));
+        $this->getJson('/api/admin/operations-reports?report_type=transactions&period=specific_month&month=2025-01')
+            ->assertJsonPath('transaction_summary.total_transactions', 0)
+            ->assertJsonPath('transaction_summary.mattress_units', '0.00000000');
+    }
+
     public function test_collection_separates_pos_and_manual_adjustments_and_empty_results(): void
     {
         [$owner, $location, $load] = $this->fixtures();

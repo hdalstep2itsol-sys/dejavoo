@@ -20,6 +20,14 @@ export interface OperationsReportResponse {
   meta: { current_page: number; last_page: number; total: number };
   filter_options: { locations: Array<{ id: number; name: string }> };
   timezone: string;
+  transaction_summary: null | {
+    total_transactions: number;
+    mattress_units: string;
+    locations_with_activity: number;
+    by_location: Array<{ location_id: number; location_name: string; transactions: number; mattress_units: string }>;
+    trend: Array<{ period: string; transactions: number; mattress_units: string }>;
+    trend_group_by: "day" | "week" | "month";
+  };
 }
 
 export function operationsQuery(filters: OperationsFilters, page?: number, selectedIds?: number[]): string {

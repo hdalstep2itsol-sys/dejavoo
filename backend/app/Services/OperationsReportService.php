@@ -90,6 +90,54 @@ class OperationsReportService
         return $query->orderBy($type === 'transactions' ? 'n.id' : ($type === 'adjustments' ? 'a.id' : 'id'));
     }
 
+    /** @return array{total_transactions:int,mattress_units:string,locations_with_activity:int,by_location:list<array{location_id:int,location_name:string,transactions:int,mattress_units:string}>,trend:list<array{period:string,transactions:int,mattress_units:string}>,trend_group_by:string} */
+    public function transactionSummary(array $filters): array
+    {
+        [$start, $end] = $this->bounds($filters);
+        $query = DB::table('normalized_transactions as n')
+            ->join('locations as l', 'l.id', '=', 'n.location_id')
+            ->select('n.occurred_at', 'n.unit_delta', 'l.id as location_id', 'l.name as location_name');
+        if ($start) {
+            $query->where('n.occurred_at', '>=', $start);
+        }
+        if ($end) {
+            $query->where('n.occurred_at', '<', $end);
+        }
+        if (! empty($filters['location_id'])) {
+            $query->where('n.location_id', $filters['location_id']);
+        }
+
+        $days = $start && $end ? $start->diffInDays($end) : null;
+        $groupBy = $filters['period'] === 'year' || $days === null || $days > 366 ? 'month' : ($days > 45 ? 'week' : 'day');
+        $locations = [];
+        $trend = [];
+        $total = 0;
+        $units = '0.00000000';
+        foreach ($query->orderBy('n.occurred_at')->cursor() as $record) {
+            $local = CarbonImmutable::parse($record->occurred_at, 'UTC')->setTimezone(self::TIMEZONE);
+            $period = match ($groupBy) {
+                'month' => $local->format('Y-m'),
+                'week' => $local->startOfWeek()->format('Y-m-d'),
+                default => $local->format('Y-m-d'),
+            };
+            $locationId = (int) $record->location_id;
+            $locations[$locationId] ??= ['location_id' => $locationId, 'location_name' => $record->location_name, 'transactions' => 0, 'mattress_units' => '0.00000000'];
+            $trend[$period] ??= ['period' => $period, 'transactions' => 0, 'mattress_units' => '0.00000000'];
+            $delta = (string) $record->unit_delta;
+            $locations[$locationId]['transactions']++;
+            $locations[$locationId]['mattress_units'] = bcadd($locations[$locationId]['mattress_units'], $delta, 8);
+            $trend[$period]['transactions']++;
+            $trend[$period]['mattress_units'] = bcadd($trend[$period]['mattress_units'], $delta, 8);
+            $total++;
+            $units = bcadd($units, $delta, 8);
+        }
+        $byLocation = array_values($locations);
+        usort($byLocation, fn (array $a, array $b) => $b['transactions'] <=> $a['transactions'] ?: strcmp($a['location_name'], $b['location_name']));
+        ksort($trend);
+
+        return ['total_transactions' => $total, 'mattress_units' => $units, 'locations_with_activity' => count($byLocation), 'by_location' => $byLocation, 'trend' => array_values($trend), 'trend_group_by' => $groupBy];
+    }
+
     /** @return list<string> */
     public function row(string $type, object $record): array
     {

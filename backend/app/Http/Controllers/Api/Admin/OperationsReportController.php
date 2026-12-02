@@ -40,6 +40,7 @@ class OperationsReportController extends Controller
             'meta' => ['current_page' => $page, 'last_page' => max(1, (int) ceil($total / 25)), 'total' => $total],
             'filter_options' => ['locations' => Location::query()->orderBy('name')->get(['id', 'name'])],
             'timezone' => OperationsReportService::TIMEZONE,
+            'transaction_summary' => $type === 'transactions' ? $reports->transactionSummary($filters) : null,
         ]);
     }
 
