@@ -111,7 +111,7 @@ export default function LocationDetailPage() {
   return (
     <ProtectedRoute allowedRole="owner_admin">
       <main className="phase-two-location min-h-screen px-5 pb-14 pt-8 sm:px-8 lg:px-10 lg:pt-10">
-        <div className="mx-auto max-w-[1500px]">
+        <div className="mx-auto min-w-0 max-w-[1500px]">
           <Link href="/admin/locations" className="inline-flex items-center gap-2 text-sm font-semibold text-[#356B45] hover:underline">
             <ArrowLeft className="size-4" /> Back to locations
           </Link>
@@ -127,7 +127,7 @@ export default function LocationDetailPage() {
           ) : !location ? (
             <p className="mt-8 rounded-2xl border border-[#DDE5DF] bg-white p-8 text-sm text-[#6B756F]">Location could not be loaded.</p>
           ) : (
-            <div className="mt-6 grid gap-6">
+            <div className="mt-6 grid min-w-0 gap-6">
               <section className="rounded-2xl border border-[#DDE5DF] bg-white p-5 shadow-sm sm:p-7">
                 <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
                   <div>

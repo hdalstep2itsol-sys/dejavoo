@@ -54,7 +54,7 @@ export function AdminDashboardShell({ children, userName, loggingOut, error, onL
           <button type="button" aria-label="Close menu" onClick={() => setMobileOpen(false)} className="ml-auto rounded-lg p-1 text-[#C6D9CA] hover:bg-white/10 lg:hidden"><PhaseOneIcon name="close" className="size-5" /></button>
         </div>
 
-        <nav aria-label="Owner administration" className="flex-1 space-y-6 overflow-y-auto px-3 py-6">
+        <nav aria-label="Owner administration" className="sidebar-scroll flex-1 space-y-6 overflow-y-auto px-3 py-6">
           {navigation.map(({ heading, links }) => <div key={heading}>
             <p className={`mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8FB29B] ${collapsed ? "lg:sr-only" : ""}`}>{heading}</p>
             <div className="space-y-1">{links.map(({ label, href, icon }) => (

@@ -38,3 +38,6 @@
 .phase-four .phase-four-table th, .phase-four .phase-four-table td { padding: .9rem 1rem; }
 .phase-four .phase-four-table tbody tr { border-top: 1px solid #dde5df; }
 .phase-four .phase-four-table tbody tr:hover { background: #fafcfa; }
+
+.phase-four nav[aria-label="Report sections"] [aria-current="page"] { color: #fff; }
+.phase-four section.grid.gap-5 > .phase-four-panel label > select.field { display: block; margin: .5rem 0 0; }
