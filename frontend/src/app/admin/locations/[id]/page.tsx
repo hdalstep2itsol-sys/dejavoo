@@ -6,13 +6,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
+import { FeedbackToast } from "@/design/FeedbackToast";
 import {
   getLocation,
   listDrivers,
   setLocationActive,
   updateLocation,
 } from "@/locations/api";
-import { requestErrorMessage } from "@/locations/errors";
+import { requestErrorMessage, requestFieldErrors } from "@/locations/errors";
 import { LocationForm } from "@/locations/LocationForm";
 import { TerminalManager } from "@/locations/TerminalManager";
 import type { DriverOption, Location, LocationInput } from "@/locations/types";
@@ -29,6 +30,8 @@ export default function LocationDetailPage() {
   const [editing, setEditing] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   const load = useCallback(async () => {
     try {
@@ -78,11 +81,15 @@ export default function LocationDetailPage() {
 
     setSaving(true);
     setError("");
+    setSuccess("");
+    setFieldErrors({});
     try {
       setLocation(await updateLocation(location.id, input));
       setEditing(false);
+      setSuccess("Location updated.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setSaving(false);
     }
@@ -93,9 +100,11 @@ export default function LocationDetailPage() {
 
     setSaving(true);
     setError("");
+    setSuccess("");
     try {
       setLocation(await setLocationActive(location.id, !location.is_active));
       setConfirmStatus(false);
+      setSuccess(location.is_active ? "Location deactivated." : "Location activated.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -117,11 +126,8 @@ export default function LocationDetailPage() {
             <ArrowLeft className="size-4" /> Back to locations
           </Link>
 
-          {error && (
-            <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+          <FeedbackToast message={error} />
+          <FeedbackToast message={success} tone="success" />
 
           {loading ? (
             <LoadingSpinner label="Loading location" className="mt-8 rounded-2xl border border-[#DDE5DF] bg-white p-8" />
@@ -176,6 +182,8 @@ export default function LocationDetailPage() {
                   }}
                   submitLabel="Save location"
                   submitting={saving}
+                  errors={fieldErrors}
+                  onInput={() => setFieldErrors({})}
                   onSubmit={save}
                   onCancel={() => setEditing(false)}
                 />

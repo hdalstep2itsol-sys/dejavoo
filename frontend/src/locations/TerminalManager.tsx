@@ -6,7 +6,8 @@ import {
   setTerminalActive,
   updateTerminal,
 } from "./api";
-import { requestErrorMessage } from "./errors";
+import { requestErrorMessage, requestFieldErrors } from "./errors";
+import { FeedbackToast, FieldError } from "@/design/FeedbackToast";
 import type { TerminalMapping } from "./types";
 
 function optionalIdentifier(value: string): string | null {
@@ -27,11 +28,15 @@ function TerminalEditor({
   const [termId, setTermId] = useState(terminal.term_id ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
+    setSuccess("");
+    setFieldErrors({});
 
     try {
       await updateTerminal(locationId, terminal.id, {
@@ -39,8 +44,10 @@ function TerminalEditor({
         term_id: optionalIdentifier(termId),
       });
       await onChanged();
+      setSuccess("Terminal mapping saved.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setSaving(false);
     }
@@ -49,10 +56,12 @@ function TerminalEditor({
   async function toggleStatus() {
     setSaving(true);
     setError("");
+    setSuccess("");
 
     try {
       await setTerminalActive(locationId, terminal.id, !terminal.is_active);
       await onChanged();
+      setSuccess(terminal.is_active ? "Terminal deactivated." : "Terminal activated.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -68,20 +77,24 @@ function TerminalEditor({
           <input
             maxLength={64}
             value={tpn}
-            onChange={(event) => setTpn(event.target.value)}
+            onChange={(event) => { setTpn(event.target.value); setFieldErrors({}); }}
+            aria-invalid={Boolean(fieldErrors.tpn?.length)}
             placeholder="Not assigned"
             className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-2.5 outline-none focus:border-[#356B45]"
           />
+          <FieldError message={fieldErrors.tpn?.[0]} />
         </label>
         <label className="grid gap-2 text-sm">
           Terminal ID
           <input
             maxLength={64}
             value={termId}
-            onChange={(event) => setTermId(event.target.value)}
+            onChange={(event) => { setTermId(event.target.value); setFieldErrors({}); }}
+            aria-invalid={Boolean(fieldErrors.term_id?.length)}
             placeholder="Not assigned"
             className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-2.5 outline-none focus:border-[#356B45]"
           />
+          <FieldError message={fieldErrors.term_id?.[0]} />
         </label>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -110,7 +123,8 @@ function TerminalEditor({
           {terminal.is_active ? "Deactivate" : "Activate"}
         </button>
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      <FeedbackToast message={error} />
+      <FeedbackToast message={success} tone="success" />
     </form>
   );
 }
@@ -128,11 +142,15 @@ export function TerminalManager({
   const [termId, setTermId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   async function addTerminal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
+    setSuccess("");
+    setFieldErrors({});
 
     try {
       await createTerminal(locationId, {
@@ -142,8 +160,10 @@ export function TerminalManager({
       setTpn("");
       setTermId("");
       await onChanged();
+      setSuccess("Terminal mapping added.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setSaving(false);
     }
@@ -169,20 +189,24 @@ export function TerminalManager({
             <input
               maxLength={64}
               value={tpn}
-              onChange={(event) => setTpn(event.target.value)}
+              onChange={(event) => { setTpn(event.target.value); setFieldErrors({}); }}
+              aria-invalid={Boolean(fieldErrors.tpn?.length)}
               placeholder="Enter confirmed TPN"
               className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-2.5 outline-none focus:border-[#356B45]"
             />
+            <FieldError message={fieldErrors.tpn?.[0]} />
           </label>
           <label className="grid gap-2 text-sm">
             Terminal ID
             <input
               maxLength={64}
               value={termId}
-              onChange={(event) => setTermId(event.target.value)}
+              onChange={(event) => { setTermId(event.target.value); setFieldErrors({}); }}
+              aria-invalid={Boolean(fieldErrors.term_id?.length)}
               placeholder="Enter confirmed Terminal ID"
               className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-2.5 outline-none focus:border-[#356B45]"
             />
+            <FieldError message={fieldErrors.term_id?.[0]} />
           </label>
         </div>
         <button
@@ -192,7 +216,8 @@ export function TerminalManager({
         >
           {saving ? "Adding…" : "Add mapping"}
         </button>
-        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+        <FeedbackToast message={error} />
+        <FeedbackToast message={success} tone="success" />
       </form>
 
       <div className="mt-6 grid gap-4">

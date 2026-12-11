@@ -119,6 +119,48 @@ class OperationsReportTest extends TestCase
         $this->getJson('/api/admin/operations-reports?report_type=collection&period=all&scope=selected&selected_ids[]=1')->assertUnprocessable();
     }
 
+    public function test_collection_warehouse_count_uses_confirmed_loads_in_selected_period_and_preserves_zero(): void
+    {
+        [$owner, $location, $load] = $this->fixtures();
+        $this->transaction($location, $load, '2026-11-10 12:00:00', 'NOV-SALE', 'sale', '20.00', '1.00000000');
+        $query = '/api/admin/operations-reports?report_type=transactions&period=specific_month&month=2026-11&location_id='.$location->id;
+
+        $this->actingAs($owner)->getJson($query)
+            ->assertJsonPath('transaction_summary.by_location.0.warehouse_confirmed_count', null);
+
+        $load->forceFill([
+            'status' => TrailerLoadStatus::Completed,
+            'swapped_at' => '2026-11-10 13:00:00',
+            'warehouse_actual_count' => 0,
+            'warehouse_confirmed_at' => '2026-11-10 14:00:00',
+        ])->save();
+        $this->getJson($query)
+            ->assertJsonPath('transaction_summary.by_location.0.warehouse_confirmed_count', 0)
+            ->assertJsonPath('transaction_summary.by_location.0.mattress_units', '1.00000000');
+
+        $this->getJson(str_replace('month=2026-11', 'month=2026-12', $query))
+            ->assertJsonPath('transaction_summary.total_transactions', 0);
+
+        $secondLoad = $this->load($owner, $location);
+        $secondLoad->forceFill([
+            'status' => TrailerLoadStatus::Completed,
+            'swapped_at' => '2026-11-12 13:00:00',
+            'warehouse_actual_count' => 7,
+            'warehouse_confirmed_at' => '2026-11-12 14:00:00',
+        ])->save();
+        $this->getJson($query)->assertJsonPath('transaction_summary.by_location.0.warehouse_confirmed_count', 7);
+        $outsidePeriod = $this->load($owner, $location);
+        $outsidePeriod->forceFill([
+            'status' => TrailerLoadStatus::Completed,
+            'swapped_at' => '2026-12-02 13:00:00',
+            'warehouse_actual_count' => 5,
+            'warehouse_confirmed_at' => '2026-12-02 14:00:00',
+        ])->save();
+        $this->getJson($query)->assertJsonPath('transaction_summary.by_location.0.warehouse_confirmed_count', 7);
+        $this->getJson(str_replace('month=2026-11', 'month=2026-10', $query))
+            ->assertJsonPath('transaction_summary.total_transactions', 0);
+    }
+
     public function test_week_year_and_other_report_types_are_read_only_and_filtered(): void
     {
         [$owner, $location, $load] = $this->fixtures();

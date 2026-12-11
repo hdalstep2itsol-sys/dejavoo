@@ -7,7 +7,8 @@ import { ClipboardCheck, History, LogOut } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { useAuth } from "@/auth/AuthProvider";
-import { requestErrorMessage } from "@/locations/errors";
+import { requestErrorMessage, requestFieldErrors } from "@/locations/errors";
+import { FeedbackToast, FieldError } from "@/design/FeedbackToast";
 import type { TrailerLoad } from "@/trailer-loads/types";
 import { confirmWarehouseLoad, getWarehouseDashboard } from "./api";
 import { BrandLogo } from "@/design/BrandLogo";
@@ -43,6 +44,7 @@ export function WarehouseLoadsPage() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   const loadPending = useCallback(async () => {
     try {
@@ -92,6 +94,7 @@ export function WarehouseLoadsPage() {
     setNotes("");
     setError("");
     setSuccess("");
+    setFieldErrors({});
   }
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
@@ -104,6 +107,7 @@ export function WarehouseLoadsPage() {
     setConfirming(true);
     setError("");
     setSuccess("");
+    setFieldErrors({});
 
     try {
       await confirmWarehouseLoad(selectedLoadId, Number(actualCount), notes);
@@ -114,6 +118,7 @@ export function WarehouseLoadsPage() {
       setSuccess("Warehouse count confirmed. The load is now completed.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setConfirming(false);
     }
@@ -148,16 +153,8 @@ export function WarehouseLoadsPage() {
             </div>
           </div>
 
-          {error && (
-            <p role="alert" className="error-banner">
-              {error}
-            </p>
-          )}
-          {success && (
-            <p role="status" className="success-banner">
-              {success}
-            </p>
-          )}
+          <FeedbackToast message={error} />
+          <FeedbackToast message={success} tone="success" />
 
           <section className="panel mt-7 max-w-sm p-5">
             <p className="text-sm text-[#6B756F]">Awaiting Warehouse Count</p>
@@ -207,9 +204,11 @@ export function WarehouseLoadsPage() {
                           min="0"
                           step="1"
                           value={actualCount}
-                          onChange={(event) => setActualCount(event.target.value)}
+                          onChange={(event) => { setActualCount(event.target.value); setFieldErrors({}); }}
+                          aria-invalid={Boolean(fieldErrors.actual_count?.length)}
                           className="field w-full"
                         />
+                        <FieldError message={fieldErrors.actual_count?.[0]} />
                       </label>
                       <label className="mt-4 grid gap-2 text-sm font-medium">
                         Warehouse notes (optional)
@@ -217,9 +216,11 @@ export function WarehouseLoadsPage() {
                           maxLength={5000}
                           rows={4}
                           value={notes}
-                          onChange={(event) => setNotes(event.target.value)}
+                          onChange={(event) => { setNotes(event.target.value); setFieldErrors({}); }}
+                          aria-invalid={Boolean(fieldErrors.notes?.length)}
                           className="field w-full"
                         />
+                        <FieldError message={fieldErrors.notes?.[0]} />
                       </label>
                       <div className="mt-4 flex flex-wrap gap-3">
                         <button

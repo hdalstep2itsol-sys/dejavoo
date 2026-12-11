@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import type { DriverOption, LocationInput, LocationRouteType } from "./types";
+import { FieldError } from "@/design/FeedbackToast";
 
 const emptyLocation: LocationInput = {
   name: "",
@@ -19,6 +20,8 @@ export function LocationForm({
   submitting,
   onSubmit,
   onCancel,
+  errors = {},
+  onInput,
 }: {
   drivers: DriverOption[];
   initialValue?: LocationInput;
@@ -26,6 +29,8 @@ export function LocationForm({
   submitting: boolean;
   onSubmit: (input: LocationInput) => Promise<void>;
   onCancel?: () => void;
+  errors?: Record<string, string[]>;
+  onInput?: () => void;
 }) {
   const [form, setForm] = useState<LocationInput>(initialValue);
 
@@ -51,9 +56,11 @@ export function LocationForm({
           required
           maxLength={255}
           value={form.name}
-          onChange={(event) => setForm({ ...form, name: event.target.value })}
+          onChange={(event) => { setForm({ ...form, name: event.target.value }); onInput?.(); }}
+          aria-invalid={Boolean(errors.name?.length)}
           className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
         />
+        <FieldError message={errors.name?.[0]} />
       </label>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -65,9 +72,11 @@ export function LocationForm({
             min="0.01"
             step="0.01"
             value={form.unit_price}
-            onChange={(event) => setForm({ ...form, unit_price: event.target.value })}
+            onChange={(event) => { setForm({ ...form, unit_price: event.target.value }); onInput?.(); }}
+            aria-invalid={Boolean(errors.unit_price?.length)}
             className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
           />
+          <FieldError message={errors.unit_price?.[0]} />
         </label>
         <label className="grid gap-2 text-sm font-semibold text-[#202923]">
           Haul threshold
@@ -77,9 +86,11 @@ export function LocationForm({
             min="0.01"
             step="0.01"
             value={form.haul_threshold}
-            onChange={(event) => setForm({ ...form, haul_threshold: event.target.value })}
+            onChange={(event) => { setForm({ ...form, haul_threshold: event.target.value }); onInput?.(); }}
+            aria-invalid={Boolean(errors.haul_threshold?.length)}
             className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
           />
+          <FieldError message={errors.haul_threshold?.[0]} />
         </label>
       </div>
 
@@ -90,13 +101,15 @@ export function LocationForm({
           min="0.01"
           step="0.01"
           value={form.early_warning_threshold ?? ""}
-          onChange={(event) => setForm({
+          onChange={(event) => { onInput?.(); setForm({
             ...form,
             early_warning_threshold: event.target.value || null,
-          })}
+          }); }}
+          aria-invalid={Boolean(errors.early_warning_threshold?.length)}
           placeholder="Disabled"
           className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
         />
+        <FieldError message={errors.early_warning_threshold?.[0]} />
         <span className="text-xs font-normal text-[#6B756F]">Leave blank until an early warning threshold is approved.</span>
       </label>
 
@@ -104,12 +117,14 @@ export function LocationForm({
         Route type
         <select
           value={form.route_type}
-          onChange={(event) => setRouteType(event.target.value as LocationRouteType)}
+          onChange={(event) => { setRouteType(event.target.value as LocationRouteType); onInput?.(); }}
+          aria-invalid={Boolean(errors.route_type?.length)}
           className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
         >
           <option value="open">Open</option>
           <option value="dedicated">Dedicated</option>
         </select>
+        <FieldError message={errors.route_type?.[0]} />
       </label>
 
       {form.route_type === "dedicated" && (
@@ -118,12 +133,13 @@ export function LocationForm({
           <select
             required
             value={form.dedicated_driver_id ?? ""}
-            onChange={(event) =>
-              setForm({
+            onChange={(event) => {
+              onInput?.(); setForm({
                 ...form,
                 dedicated_driver_id: event.target.value ? Number(event.target.value) : null,
-              })
-            }
+              });
+            }}
+            aria-invalid={Boolean(errors.dedicated_driver_id?.length)}
             className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
           >
             <option value="">Select a driver</option>
@@ -133,6 +149,7 @@ export function LocationForm({
               </option>
             ))}
           </select>
+          <FieldError message={errors.dedicated_driver_id?.[0]} />
         </label>
       )}
 

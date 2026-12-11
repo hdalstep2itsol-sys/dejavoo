@@ -10,6 +10,7 @@ import { PhaseOneIcon } from "@/design/PhaseOneIcon";
 import { phaseOneFont } from "@/design/phaseOneFont";
 import { BrandLogo } from "@/design/BrandLogo";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
+import { FeedbackToast, FieldError } from "@/design/FeedbackToast";
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -18,6 +19,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     if (!loading && user) router.replace(roleHome[user.role]);
@@ -27,10 +29,12 @@ export default function LoginPage() {
     event.preventDefault();
     setSubmitting(true);
     setError("");
+    setFieldErrors({});
     try {
       const authenticatedUser = await login(email, password);
       router.replace(roleHome[authenticatedUser.role]);
     } catch (caught) {
+      setFieldErrors(caught instanceof ApiError ? caught.errors : {});
       setError(caught instanceof ApiError
         ? caught.errors.email?.[0] ?? caught.message
         : "Unable to sign in. Please try again.");
@@ -71,15 +75,17 @@ export default function LoginPage() {
             <form className="mt-9 space-y-5" onSubmit={handleSubmit}>
               <div>
                 <label htmlFor="login-email" className="block text-sm font-semibold">Email address</label>
-                <input id="login-email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com"
+                <input id="login-email" type="email" autoComplete="username" required value={email} onChange={(event) => { setEmail(event.target.value); setFieldErrors({}); }} aria-invalid={Boolean(fieldErrors.email?.length)} placeholder="you@example.com"
                   className="mt-2.5 w-full rounded-xl border border-[#DDE5DF] bg-white px-4 py-3.5 text-sm text-[#202923] shadow-sm outline-none transition placeholder:text-[#9BA9A0] focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]" />
+                <FieldError message={fieldErrors.email?.[0]} />
               </div>
               <div>
                 <label htmlFor="login-password" className="block text-sm font-semibold">Password</label>
-                <input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
+                <input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => { setPassword(event.target.value); setFieldErrors({}); }} aria-invalid={Boolean(fieldErrors.password?.length)}
                   className="mt-2.5 w-full rounded-xl border border-[#DDE5DF] bg-white px-4 py-3.5 text-sm text-[#202923] shadow-sm outline-none transition focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]" />
+                <FieldError message={fieldErrors.password?.[0]} />
               </div>
-              {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+              <FeedbackToast message={error} />
               <button type="submit" disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#356B45] px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#285638] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#356B45] disabled:cursor-not-allowed disabled:opacity-60">
                 {submitting ? "Signing in…" : "Sign in"}<PhaseOneIcon name="arrow" className="size-4" />
               </button>

@@ -1,7 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { requestErrorMessage } from "@/locations/errors";
+import { requestErrorMessage, requestFieldErrors } from "@/locations/errors";
+import { FeedbackToast, FieldError } from "@/design/FeedbackToast";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { createLoadAdjustment, listLoadAdjustments } from "./api";
 import type { TrailerLoadAdjustment } from "./types";
@@ -32,6 +33,8 @@ export function ManualAdjustments({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +59,8 @@ export function ManualAdjustments({
     event.preventDefault();
     setSaving(true);
     setError("");
+    setSuccess("");
+    setFieldErrors({});
 
     try {
       const created = await createLoadAdjustment(locationId, loadId, unitDelta, reason);
@@ -63,8 +68,10 @@ export function ManualAdjustments({
       setUnitDelta("");
       setReason("");
       await onChanged();
+      setSuccess("Adjustment added.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setSaving(false);
     }
@@ -86,10 +93,12 @@ export function ManualAdjustments({
             type="number"
             step="0.00000001"
             value={unitDelta}
-            onChange={(event) => setUnitDelta(event.target.value)}
+            onChange={(event) => { setUnitDelta(event.target.value); setFieldErrors({}); }}
+            aria-invalid={Boolean(fieldErrors.unit_delta?.length)}
             placeholder="e.g. 1.5 or -0.25"
             className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 outline-none focus:border-[#356B45]"
           />
+          <FieldError message={fieldErrors.unit_delta?.[0]} />
         </label>
         <label className="grid gap-2 text-sm font-medium">
           Reason
@@ -97,9 +106,11 @@ export function ManualAdjustments({
             required
             maxLength={1000}
             value={reason}
-            onChange={(event) => setReason(event.target.value)}
+            onChange={(event) => { setReason(event.target.value); setFieldErrors({}); }}
+            aria-invalid={Boolean(fieldErrors.reason?.length)}
             className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 outline-none focus:border-[#356B45]"
           />
+          <FieldError message={fieldErrors.reason?.[0]} />
         </label>
         <button
           type="submit"
@@ -110,9 +121,8 @@ export function ManualAdjustments({
         </button>
       </form>
 
-      {error && (
-        <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
-      )}
+      <FeedbackToast message={error} />
+      <FeedbackToast message={success} tone="success" />
 
       {loading ? (
         <LoadingSpinner label="Loading adjustments" className="mt-4" />

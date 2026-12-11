@@ -93,7 +93,7 @@ class OperationsReportService
         return $query->orderBy($type === 'transactions' ? 'n.id' : ($type === 'adjustments' ? 'a.id' : 'id'));
     }
 
-    /** @return array{total_transactions:int,mattress_units:string,locations_with_activity:int,by_location:list<array{location_id:int,location_name:string,transactions:int,mattress_units:string}>,trend:list<array{period:string,transactions:int,mattress_units:string}>,trend_group_by:string} */
+    /** @return array{total_transactions:int,mattress_units:string,locations_with_activity:int,by_location:list<array{location_id:int,location_name:string,transactions:int,mattress_units:string,warehouse_confirmed_count:?int}>,trend:list<array{period:string,transactions:int,mattress_units:string}>,trend_group_by:string} */
     public function transactionSummary(array $filters): array
     {
         [$start, $end] = $this->bounds($filters);
@@ -138,6 +138,26 @@ class OperationsReportService
             $units = bcadd($units, $delta, 8);
         }
         $byLocation = array_values($locations);
+        if ($byLocation !== []) {
+            $warehouseQuery = DB::table('trailer_loads')
+                ->select('location_id')
+                ->selectRaw('SUM(warehouse_actual_count) as confirmed_count')
+                ->whereIn('location_id', array_keys($locations))
+                ->whereNotNull('warehouse_confirmed_at')
+                ->whereNotNull('warehouse_actual_count');
+            if ($start) {
+                $warehouseQuery->where('warehouse_confirmed_at', '>=', $start);
+            }
+            if ($end) {
+                $warehouseQuery->where('warehouse_confirmed_at', '<', $end);
+            }
+            $warehouseTotals = $warehouseQuery->groupBy('location_id')->get()->keyBy('location_id');
+            foreach ($byLocation as &$location) {
+                $confirmed = $warehouseTotals->get($location['location_id']);
+                $location['warehouse_confirmed_count'] = $confirmed === null ? null : (int) $confirmed->confirmed_count;
+            }
+            unset($location);
+        }
         usort($byLocation, fn (array $a, array $b) => $b['transactions'] <=> $a['transactions'] ?: strcmp($a['location_name'], $b['location_name']));
         ksort($trend);
 

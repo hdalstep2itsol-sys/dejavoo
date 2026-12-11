@@ -3,9 +3,10 @@
 import { Plus, Users, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
+import { FeedbackToast } from "@/design/FeedbackToast";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { roleLabel } from "@/auth/types";
-import { requestErrorMessage } from "@/locations/errors";
+import { requestErrorMessage, requestFieldErrors } from "@/locations/errors";
 import { createUser, listUsers, setUserActive, updateUser } from "./api";
 import { UserForm } from "./UserForm";
 import type { CreateUserInput, ManagedUser, UpdateUserInput } from "./types";
@@ -19,6 +20,8 @@ export function UsersPage() {
   const [saving, setSaving] = useState(false);
   const [confirmUser, setConfirmUser] = useState<ManagedUser | null>(null);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -50,17 +53,22 @@ export function UsersPage() {
   async function save(input: CreateUserInput | UpdateUserInput) {
     setSaving(true);
     setError("");
+    setSuccess("");
+    setFieldErrors({});
     try {
       if (editing) {
         replaceUser(await updateUser(editing.id, input as UpdateUserInput));
         setEditing(null);
+        setSuccess("User updated.");
       } else {
         const created = await createUser(input as CreateUserInput);
         setUsers((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
         setAdding(false);
+        setSuccess("User created.");
       }
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setSaving(false);
     }
@@ -69,9 +77,11 @@ export function UsersPage() {
   async function toggleStatus(user: ManagedUser) {
     setSaving(true);
     setError("");
+    setSuccess("");
     try {
       replaceUser(await setUserActive(user.id, !user.is_active));
       setConfirmUser(null);
+      setSuccess(user.is_active ? "User deactivated." : "User activated.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -98,9 +108,8 @@ export function UsersPage() {
             </button>
           </div>
 
-          {error && (
-            <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
-          )}
+          <FeedbackToast message={error} />
+          <FeedbackToast message={success} tone="success" />
 
           {(adding || editing) && (
             <section className="phase-four-panel mt-6 p-5 sm:p-7">
@@ -110,6 +119,8 @@ export function UsersPage() {
                 key={editing?.id ?? "new"}
                 user={editing ?? undefined}
                 submitting={saving}
+                errors={fieldErrors}
+                onInput={() => setFieldErrors({})}
                 onSubmit={save}
                 onCancel={() => { setAdding(false); setEditing(null); }}
               />

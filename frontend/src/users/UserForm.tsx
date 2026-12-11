@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { roleLabel, type UserRole } from "@/auth/types";
+import { FieldError } from "@/design/FeedbackToast";
 import type { CreateUserInput, ManagedUser, UpdateUserInput } from "./types";
 
 const roles: UserRole[] = ["owner_admin", "driver", "warehouse_staff"];
@@ -11,11 +12,15 @@ export function UserForm({
   submitting,
   onSubmit,
   onCancel,
+  errors = {},
+  onInput,
 }: {
   user?: ManagedUser;
   submitting: boolean;
   onSubmit: (input: CreateUserInput | UpdateUserInput) => Promise<void>;
   onCancel: () => void;
+  errors?: Record<string, string[]>;
+  onInput?: () => void;
 }) {
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
@@ -43,9 +48,11 @@ export function UserForm({
             required
             maxLength={255}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => { setName(event.target.value); onInput?.(); }}
+            aria-invalid={Boolean(errors.name?.length)}
             className="phase-four-field"
           />
+          <FieldError message={errors.name?.[0]} />
         </label>
         <label className="grid gap-2 text-sm font-medium">
           Email
@@ -54,9 +61,11 @@ export function UserForm({
             type="email"
             maxLength={255}
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => { setEmail(event.target.value); onInput?.(); }}
+            aria-invalid={Boolean(errors.email?.length)}
             className="phase-four-field"
           />
+          <FieldError message={errors.email?.[0]} />
         </label>
       </div>
 
@@ -64,13 +73,15 @@ export function UserForm({
         Role
         <select
           value={role}
-          onChange={(event) => setRole(event.target.value as UserRole)}
+          onChange={(event) => { setRole(event.target.value as UserRole); onInput?.(); }}
+          aria-invalid={Boolean(errors.role?.length)}
           className="phase-four-field"
         >
           {roles.map((value) => (
             <option key={value} value={value}>{roleLabel[value]}</option>
           ))}
         </select>
+        <FieldError message={errors.role?.[0]} />
       </label>
 
       {!user && (
@@ -83,9 +94,11 @@ export function UserForm({
               minLength={12}
               autoComplete="new-password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => { setPassword(event.target.value); onInput?.(); }}
+              aria-invalid={Boolean(errors.password?.length)}
               className="phase-four-field"
             />
+            <FieldError message={errors.password?.[0]} />
             <span className="text-xs font-normal text-slate-400">
               At least 12 characters with upper/lowercase letters, a number, and a symbol.
             </span>
@@ -110,9 +123,11 @@ export function UserForm({
             minLength={12}
             autoComplete="new-password"
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => { setPassword(event.target.value); onInput?.(); }}
+            aria-invalid={Boolean(errors.password?.length)}
             className="phase-four-field"
           />
+          <FieldError message={errors.password?.[0]} />
           <span className="text-xs font-normal text-slate-400">
             Leave blank to keep the current password. New passwords require at least 12 characters with upper/lowercase letters, a number, and a symbol.
           </span>

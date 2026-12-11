@@ -5,8 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, MapPin, Plus, X } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
+import { FeedbackToast } from "@/design/FeedbackToast";
 import { createLocation, listDrivers, listLocations, setLocationActive } from "@/locations/api";
-import { requestErrorMessage } from "@/locations/errors";
+import { requestErrorMessage, requestFieldErrors } from "@/locations/errors";
 import { LocationForm } from "@/locations/LocationForm";
 import type { DriverOption, Location, LocationInput } from "@/locations/types";
 
@@ -32,6 +33,8 @@ export default function LocationsPage() {
   const [saving, setSaving] = useState(false);
   const [confirmLocation, setConfirmLocation] = useState<Location | null>(null);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   const load = useCallback(async () => {
     try {
@@ -63,12 +66,16 @@ export default function LocationsPage() {
   async function addLocation(input: LocationInput) {
     setSaving(true);
     setError("");
+    setSuccess("");
+    setFieldErrors({});
     try {
       await createLocation(input);
       setShowForm(false);
       await load();
+      setSuccess("Location created.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setSaving(false);
     }
@@ -78,10 +85,12 @@ export default function LocationsPage() {
     if (!confirmLocation) return;
     setSaving(true);
     setError("");
+    setSuccess("");
     try {
       await setLocationActive(confirmLocation.id, !confirmLocation.is_active);
       setConfirmLocation(null);
       await load();
+      setSuccess(confirmLocation.is_active ? "Location deactivated." : "Location activated.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
       setConfirmLocation(null);
@@ -106,12 +115,13 @@ export default function LocationsPage() {
             </button>
           </div>
 
-          {error && <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+          <FeedbackToast message={error} />
+          <FeedbackToast message={success} tone="success" />
 
           {showForm && (
             <section className="mt-7 rounded-2xl border border-[#DDE5DF] bg-white p-5 shadow-sm sm:p-7">
               <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#356B45]">New location</p><h2 className="mt-1 text-xl font-semibold">Location configuration</h2></div>
-              <LocationForm drivers={drivers} submitLabel="Create location" submitting={saving} onSubmit={addLocation} onCancel={() => setShowForm(false)} />
+              <LocationForm drivers={drivers} submitLabel="Create location" submitting={saving} errors={fieldErrors} onInput={() => setFieldErrors({})} onSubmit={addLocation} onCancel={() => setShowForm(false)} />
             </section>
           )}
 

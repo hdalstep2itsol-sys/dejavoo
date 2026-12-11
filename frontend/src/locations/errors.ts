@@ -8,3 +8,7 @@ export function requestErrorMessage(error: unknown): string {
   const validationMessage = Object.values(error.errors).flat()[0];
   return validationMessage ?? error.message;
 }
+
+export function requestFieldErrors(error: unknown): Record<string, string[]> {
+  return error instanceof ApiError ? error.errors : {};
+}

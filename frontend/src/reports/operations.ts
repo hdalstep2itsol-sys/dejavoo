@@ -25,7 +25,7 @@ export interface OperationsReportResponse {
     total_transactions: number;
     mattress_units: string;
     locations_with_activity: number;
-    by_location: Array<{ location_id: number; location_name: string; transactions: number; mattress_units: string }>;
+    by_location: Array<{ location_id: number; location_name: string; transactions: number; mattress_units: string; warehouse_confirmed_count: number | null }>;
     trend: Array<{ period: string; transactions: number; mattress_units: string }>;
     trend_group_by: "day" | "week" | "month";
   };

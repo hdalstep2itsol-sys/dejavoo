@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Truck, Route, History, LogOut, ArrowRight } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
+import { FeedbackToast } from "@/design/FeedbackToast";
 import { useAuth } from "@/auth/AuthProvider";
 import { requestErrorMessage } from "@/locations/errors";
 import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
@@ -87,6 +88,7 @@ export function DriverRoutesPage() {
     try {
       await claimDriverRoute(loadId);
       await loadRoutes();
+      setSuccess("Route claimed. It is now in My Routes.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -146,17 +148,8 @@ export function DriverRoutesPage() {
             </div>
           </div>
 
-          {error && (
-            <p role="alert" className="error-banner">
-              {error}
-            </p>
-          )}
-
-          {success && (
-            <p role="status" className="success-banner">
-              {success}
-            </p>
-          )}
+          <FeedbackToast message={error} />
+          <FeedbackToast message={success} tone="success" />
 
           <section className="mt-7 grid gap-4 sm:grid-cols-3">
             <SummaryCard label="My Active Routes" count={summary.my_active_routes} loading={loading} />

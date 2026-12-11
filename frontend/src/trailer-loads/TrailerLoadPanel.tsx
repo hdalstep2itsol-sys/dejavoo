@@ -11,8 +11,9 @@ import {
   removeTrailerLoadDriver,
 } from "./api";
 import type { TrailerLoad, TrailerLoadStatus } from "./types";
-import { requestErrorMessage } from "@/locations/errors";
+import { requestErrorMessage, requestFieldErrors } from "@/locations/errors";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
+import { FeedbackToast, FieldError } from "@/design/FeedbackToast";
 import { LoadTransactions } from "@/transactions/LoadTransactions";
 import { ManualAdjustments } from "@/adjustments/ManualAdjustments";
 import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
@@ -62,6 +63,8 @@ export function TrailerLoadPanel({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [transactionLoadId, setTransactionLoadId] = useState<number | null>(null);
   const [alertLoadId, setAlertLoadId] = useState<number | null>(null);
   const selectedAlertLoad = history.find((loadCycle) => loadCycle.id === alertLoadId);
@@ -133,13 +136,17 @@ export function TrailerLoadPanel({
     event.preventDefault();
     setSaving(true);
     setError("");
+    setSuccess("");
+    setFieldErrors({});
 
     try {
       await initializeTrailerLoad(location.id, new Date(startedAt).toISOString());
       setStartedAt("");
       await load();
+      setSuccess("Active trailer initialized.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setSaving(false);
     }
@@ -154,6 +161,8 @@ export function TrailerLoadPanel({
 
     setSaving(true);
     setError("");
+    setSuccess("");
+    setFieldErrors({});
 
     try {
       const updated = await assignTrailerLoadDriver(
@@ -163,8 +172,10 @@ export function TrailerLoadPanel({
       );
       setCurrentLoad(updated);
       setSelectedDriverId(updated.committed_driver?.id.toString() ?? "");
+      setSuccess("Driver commitment saved.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      setFieldErrors(requestFieldErrors(caught));
     } finally {
       setSaving(false);
     }
@@ -177,11 +188,13 @@ export function TrailerLoadPanel({
 
     setSaving(true);
     setError("");
+    setSuccess("");
 
     try {
       const updated = await removeTrailerLoadDriver(location.id, currentLoad.id);
       setCurrentLoad(updated);
       setSelectedDriverId("");
+      setSuccess("Driver commitment removed.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -270,9 +283,11 @@ export function TrailerLoadPanel({
                 required
                 type="datetime-local"
                 value={startedAt}
-                onChange={(event) => setStartedAt(event.target.value)}
+                onChange={(event) => { setStartedAt(event.target.value); setFieldErrors({}); }}
+                aria-invalid={Boolean(fieldErrors.started_at?.length)}
                 className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 outline-none focus:border-[#356B45]"
               />
+              <FieldError message={fieldErrors.started_at?.[0]} />
             </label>
             <button
               type="submit"
@@ -301,7 +316,8 @@ export function TrailerLoadPanel({
             <select
               required
               value={selectedDriverId}
-              onChange={(event) => setSelectedDriverId(event.target.value)}
+              onChange={(event) => { setSelectedDriverId(event.target.value); setFieldErrors({}); }}
+              aria-invalid={Boolean(fieldErrors.driver_id?.length)}
               className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 outline-none focus:border-[#356B45]"
             >
               <option value="">Select a driver</option>
@@ -311,6 +327,7 @@ export function TrailerLoadPanel({
                 </option>
               ))}
             </select>
+            <FieldError message={fieldErrors.driver_id?.[0]} />
           </label>
           <div className="mt-4 flex flex-wrap gap-3">
             <button
@@ -341,11 +358,8 @@ export function TrailerLoadPanel({
         </div>
       )}
 
-      {error && (
-        <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700">
-          {error}
-        </p>
-      )}
+      <FeedbackToast message={error} />
+      <FeedbackToast message={success} tone="success" />
 
       {!loading && currentLoad && (
         <div id="manual-adjustments" className="scroll-mt-24">
