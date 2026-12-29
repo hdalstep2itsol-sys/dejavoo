@@ -33,6 +33,7 @@ class TrailerLoadReportTest extends TestCase
         $this->assertSame('5.00000000', $rows[$completed->id]['manual_adjustment_units']);
         $this->assertSame('65.25000000', $rows[$completed->id]['operational_units']);
         $this->assertSame(80, $rows[$completed->id]['warehouse_actual_count']);
+        $this->assertSame('TR-REPORT-1', $rows[$completed->id]['trailer_id']);
         $this->assertSame('14.75000000', $rows[$completed->id]['warehouse_variance']);
         $this->assertSame($driverOne->id, $rows[$completed->id]['driver']['id']);
         $this->assertNull($rows[$active->id]['warehouse_actual_count']);
@@ -92,6 +93,8 @@ class TrailerLoadReportTest extends TestCase
         $this->assertStringContainsString($locationB->name, $csv);
         $this->assertStringContainsString("'=Beta Logistics", $csv);
         $this->assertStringContainsString($driverTwo->name, $csv);
+        $this->assertStringContainsString('Trailer ID', $csv);
+        $this->assertStringNotContainsString('TR-REPORT-1', $csv);
         $this->assertStringNotContainsString('Alpha Logistics', $csv);
         $this->assertSensitiveDataIsAbsent($csv);
     }
@@ -114,6 +117,8 @@ class TrailerLoadReportTest extends TestCase
         $this->assertStringContainsString($locationA->name, $sheet);
         $this->assertStringContainsString('65.25000000', $sheet);
         $this->assertStringContainsString('14.75000000', $sheet);
+        $this->assertStringContainsString('Trailer ID', $sheet);
+        $this->assertStringContainsString('TR-REPORT-1', $sheet);
         $this->assertStringNotContainsString($locationB->name, $sheet);
         $this->assertSensitiveDataIsAbsent($sheet);
         $zip->close();
@@ -169,6 +174,7 @@ class TrailerLoadReportTest extends TestCase
 
         $completed = $this->load($locationA, $owner, $driverOne, TrailerLoadStatus::Completed, '2026-09-01 08:00:00', [
             'swapped_at' => '2026-09-02 09:00:00',
+            'trailer_id' => 'TR-REPORT-1',
             'swapped_by_user_id' => $driverOne->id,
             'warehouse_actual_count' => 80,
             'warehouse_notes' => 'PRIVATE WAREHOUSE NOTE',

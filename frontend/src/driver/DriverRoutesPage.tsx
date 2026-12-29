@@ -12,7 +12,7 @@ import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
 import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
 import { trailerStatusForUnits, trailerStatusLabel } from "@/dashboards/trailerStatus";
 import type { TrailerLoad } from "@/trailer-loads/types";
-import { claimDriverRoute, listDriverRoutes, swapDriverTrailer } from "./api";
+import { claimDriverRoute, listDriverRoutes, swapDriverTrailer, unclaimDriverRoute } from "./api";
 import { BrandLogo } from "@/design/BrandLogo";
 import { phaseOneFont } from "@/design/phaseOneFont";
 import "@/design/operations-theme.css";
@@ -27,6 +27,9 @@ export function DriverRoutesPage() {
   const [loading, setLoading] = useState(true);
   const [claimingId, setClaimingId] = useState<number | null>(null);
   const [swappingId, setSwappingId] = useState<number | null>(null);
+  const [swapLoadId, setSwapLoadId] = useState<number | null>(null);
+  const [trailerId, setTrailerId] = useState("");
+  const [unclaimingId, setUnclaimingId] = useState<number | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -97,8 +100,13 @@ export function DriverRoutesPage() {
   }
 
   async function swap(load: TrailerLoad) {
+    const physicalTrailerId = trailerId.trim();
+    if (!physicalTrailerId) {
+      setError("Enter the physical Trailer ID before confirming the swap.");
+      return;
+    }
     const confirmed = window.confirm(
-      `Mark the trailer at ${load.location?.name ?? "this location"} as swapped? This closes the current load and immediately starts a new trailer cycle.`,
+      `Confirm trailer ${physicalTrailerId} at ${load.location?.name ?? "this location"} was swapped? This closes the current load and immediately starts a new trailer cycle.`,
     );
 
     if (!confirmed) {
@@ -110,13 +118,33 @@ export function DriverRoutesPage() {
     setSuccess("");
 
     try {
-      await swapDriverTrailer(load.id);
+      await swapDriverTrailer(load.id, physicalTrailerId);
       await loadRoutes();
+      setSwapLoadId(null);
+      setTrailerId("");
       setSuccess("Trailer swap recorded. A new active load has been created for the location.");
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
       setSwappingId(null);
+    }
+  }
+
+  async function unclaim(load: TrailerLoad) {
+    if (!window.confirm(`Unclaim your route at ${load.location?.name ?? "this location"}? Other eligible drivers will be able to claim it immediately.`)) {
+      return;
+    }
+    setUnclaimingId(load.id);
+    setError("");
+    setSuccess("");
+    try {
+      await unclaimDriverRoute(load.id);
+      await loadRoutes();
+      setSuccess("Route unclaimed and available to other drivers.");
+    } catch (caught) {
+      setError(requestErrorMessage(caught));
+    } finally {
+      setUnclaimingId(null);
     }
   }
 
@@ -160,14 +188,31 @@ export function DriverRoutesPage() {
           <RouteSection id="my-routes" title="My Routes" loading={loading} empty="No routes are committed to you.">
             {myRoutes.map((load) => (
               <RouteCard key={load.id} load={load}>
-                <button
+                {swapLoadId === load.id ? (
+                  <div className="mt-5 rounded-xl border border-[#DDE5DF] bg-[#F8FAF8] p-4">
+                    <label className="grid gap-2 text-sm font-semibold" htmlFor={`trailer-id-${load.id}`}>
+                      Physical Trailer ID
+                      <input id={`trailer-id-${load.id}`} className="field w-full" required maxLength={64} value={trailerId} onChange={(event) => setTrailerId(event.target.value)} placeholder="Enter the ID shown on the trailer" />
+                    </label>
+                    <p className="mt-2 text-xs text-[#6B756F]">This ID will be saved with the outgoing load.</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="button" disabled={swappingId !== null || !trailerId.trim()} onClick={() => swap(load)} className="primary-button min-h-12">{swappingId === load.id ? "Recording swap..." : "Confirm swap"}</button>
+                      <button type="button" disabled={swappingId !== null} onClick={() => { setSwapLoadId(null); setTrailerId(""); }} className="secondary-button min-h-12">Cancel</button>
+                    </div>
+                  </div>
+                ) : <button
                   type="button"
                   disabled={swappingId !== null}
-                  onClick={() => swap(load)}
+                  onClick={() => { setSwapLoadId(load.id); setTrailerId(""); }}
                   className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#356B45] px-4 py-3 font-semibold text-white disabled:opacity-60 sm:w-auto"
                 >
                   {swappingId === load.id ? "Recording swap..." : "Mark Trailer Swapped"}<ArrowRight className="size-4" />
-                </button>
+                </button>}
+                {load.location?.route_type === "open" && load.commitment_source === "open_claim" && load.committed_by?.id === user?.id && (
+                  <button type="button" disabled={unclaimingId !== null || swappingId !== null} onClick={() => unclaim(load)} className="secondary-button mt-3 min-h-12 w-full sm:w-auto">
+                    {unclaimingId === load.id ? "Unclaiming..." : "Unclaim route"}
+                  </button>
+                )}
               </RouteCard>
             ))}
           </RouteSection>

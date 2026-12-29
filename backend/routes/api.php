@@ -120,6 +120,8 @@ Route::prefix('driver')
             ->name('driver.trailer-loads.show');
         Route::post('/trailer-loads/{trailerLoad}/claim', [DriverTrailerLoadController::class, 'claim'])
             ->name('driver.trailer-loads.claim');
+        Route::delete('/trailer-loads/{trailerLoad}/claim', [DriverTrailerLoadController::class, 'unclaim'])
+            ->name('driver.trailer-loads.unclaim');
         Route::post('/trailer-loads/{trailerLoad}/swap', [DriverTrailerLoadController::class, 'swap'])
             ->name('driver.trailer-loads.swap');
     });

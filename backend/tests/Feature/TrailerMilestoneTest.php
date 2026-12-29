@@ -50,7 +50,7 @@ class TrailerMilestoneTest extends TestCase
         $this->assertSame(1, $location->trailerLoads()->count());
         $this->assertSame(2, $load->normalizedTransactions()->count());
 
-        $result = app(TrailerSwapService::class)->swap($load, $driver);
+        $result = app(TrailerSwapService::class)->swap($load, $driver, 'TR-MILESTONE-1');
         $this->assertSame('120.00000000', $result['swapped_load']->operationalUnits());
         $this->assertSame(TrailerLoadStatus::PendingWarehouseCount, $result['swapped_load']->status);
         $this->assertSame('0.00000000', $result['replacement_load']->operationalUnits());
@@ -102,7 +102,7 @@ class TrailerMilestoneTest extends TestCase
         Notification::assertSentToTimes($driver, TrailerLoadThresholdReached::class, 1);
         $this->assertSame('80.00000000', $load->operationalUnits());
 
-        $replacement = app(TrailerSwapService::class)->swap($load, $driver)['replacement_load'];
+        $replacement = app(TrailerSwapService::class)->swap($load, $driver, 'TR-MILESTONE-2')['replacement_load'];
         $newPath = "/api/admin/locations/{$location->id}/trailer-loads/{$replacement->id}/adjustments";
         $this->actingAs($owner)->postJson($newPath, ['unit_delta' => '70', 'reason' => 'New load count'])->assertCreated();
         Notification::assertSentToTimes($driver, TrailerLoadEarlyWarning::class, 2);

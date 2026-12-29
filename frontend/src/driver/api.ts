@@ -39,7 +39,18 @@ export async function claimDriverRoute(loadId: number): Promise<TrailerLoad> {
   return response.data;
 }
 
-export async function swapDriverTrailer(loadId: number): Promise<{
+export async function unclaimDriverRoute(loadId: number): Promise<TrailerLoad> {
+  await initializeCsrf();
+
+  const response = await apiRequest<{ data: TrailerLoad }>(
+    `/api/driver/trailer-loads/${loadId}/claim`,
+    { method: "DELETE" },
+  );
+
+  return response.data;
+}
+
+export async function swapDriverTrailer(loadId: number, trailerId: string): Promise<{
   swapped_load: TrailerLoad;
   replacement_load: TrailerLoad;
 }> {
@@ -50,7 +61,7 @@ export async function swapDriverTrailer(loadId: number): Promise<{
       swapped_load: TrailerLoad;
       replacement_load: TrailerLoad;
     };
-  }>(`/api/driver/trailer-loads/${loadId}/swap`, { method: "POST" });
+  }>(`/api/driver/trailer-loads/${loadId}/swap`, { method: "POST", body: JSON.stringify({ trailer_id: trailerId }) });
 
   return response.data;
 }

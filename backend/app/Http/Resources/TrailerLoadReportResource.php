@@ -18,6 +18,7 @@ class TrailerLoadReportResource extends JsonResource
                 'name' => $this->location->name,
             ],
             'status' => $this->status->value,
+            'trailer_id' => $this->trailer_id,
             'started_at' => $this->started_at?->toIso8601String(),
             'swapped_at' => $this->swapped_at?->toIso8601String(),
             'driver' => $driver

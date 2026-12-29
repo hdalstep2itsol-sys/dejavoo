@@ -187,6 +187,25 @@ class OperationalDashboardTest extends TestCase
             ->assertJsonPath('data.recent_confirmed.0.id', $mine->id);
     }
 
+    public function test_warehouse_can_read_active_location_readiness_without_admin_access(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        $warehouse = $this->user(UserRole::WarehouseStaff);
+        $active = $this->load($this->location('Active readiness', LocationRouteType::Open), $owner);
+        $this->adjust($active, $owner, '35.00000000');
+        $inactive = $this->load($this->location('Inactive readiness', LocationRouteType::Open, false), $owner);
+
+        $response = $this->actingAs($warehouse)->getJson('/api/warehouse/dashboard')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.active_loads')
+            ->assertJsonPath('data.active_loads.0.id', $active->id)
+            ->assertJsonPath('data.active_loads.0.operational_units', '35.00000000')
+            ->assertJsonPath('data.active_loads.0.progress_percentage', '50.00')
+            ->assertJsonPath('data.active_loads.0.location.haul_threshold', '70.00');
+        $response->assertJsonMissing(['id' => $inactive->id]);
+        $this->getJson('/api/admin/dashboard')->assertForbidden();
+    }
+
     public function test_dashboard_role_authorization_is_enforced(): void
     {
         $owner = $this->user(UserRole::OwnerAdmin);

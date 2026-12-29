@@ -29,6 +29,7 @@ export interface LoadHistoryData {
 
 export interface WarehouseDashboardData {
   summary: { awaiting_warehouse_count: number };
+  active_loads: TrailerLoad[];
   pending: TrailerLoad[];
   recent_confirmed: TrailerLoad[];
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Driver;
 use App\Enums\LocationRouteType;
 use App\Enums\TrailerLoadStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Driver\SwapTrailerLoadRequest;
 use App\Http\Resources\TrailerLoadResource;
 use App\Models\TrailerLoad;
 use App\Services\TrailerLoadCommitmentService;
@@ -83,12 +84,20 @@ class TrailerLoadController extends Controller
         );
     }
 
-    public function swap(
+    public function unclaim(
         Request $request,
+        TrailerLoad $trailerLoad,
+        TrailerLoadCommitmentService $service,
+    ): TrailerLoadResource {
+        return new TrailerLoadResource($service->unclaim($trailerLoad, $request->user()));
+    }
+
+    public function swap(
+        SwapTrailerLoadRequest $request,
         TrailerLoad $trailerLoad,
         TrailerSwapService $service,
     ): JsonResponse {
-        $result = $service->swap($trailerLoad, $request->user());
+        $result = $service->swap($trailerLoad, $request->user(), $request->validated('trailer_id'));
 
         return response()->json([
             'data' => [

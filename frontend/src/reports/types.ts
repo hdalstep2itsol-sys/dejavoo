@@ -12,6 +12,7 @@ export interface TrailerLoadReportRow {
   id: number;
   location: { id: number; name: string };
   status: TrailerLoadStatus;
+  trailer_id: string | null;
   started_at: string;
   swapped_at: string | null;
   driver: { id: number; name: string; is_active: boolean } | null;

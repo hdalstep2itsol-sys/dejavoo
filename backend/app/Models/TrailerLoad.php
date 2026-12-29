@@ -25,6 +25,7 @@ class TrailerLoad extends Model
         'committed_at',
         'committed_by_user_id',
         'swapped_at',
+        'trailer_id',
         'swapped_by_user_id',
         'warehouse_actual_count',
         'warehouse_notes',

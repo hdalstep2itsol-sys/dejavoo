@@ -8,6 +8,7 @@ use App\Enums\TrailerLoadStatus;
 use App\Enums\UserRole;
 use App\Models\Location;
 use App\Models\TrailerLoad;
+use App\Models\TrailerLoadAdjustment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -66,6 +67,60 @@ class DriverCommitmentTest extends TestCase
             ->assertJsonPath('data.committed_driver.id', $driver->id)
             ->assertJsonPath('data.commitment_source', DriverCommitmentSource::OpenClaim->value)
             ->assertJsonPath('data.committed_by.id', $driver->id);
+    }
+
+    public function test_driver_can_unclaim_own_open_route_and_another_driver_can_claim_it_without_changing_load(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        $first = $this->user(UserRole::Driver);
+        $second = $this->user(UserRole::Driver);
+        $load = $this->load($this->location(LocationRouteType::Open), $owner);
+        TrailerLoadAdjustment::query()->create([
+            'trailer_load_id' => $load->id,
+            'unit_delta' => '12.50000000',
+            'reason' => 'Verified operational count',
+            'created_by_user_id' => $owner->id,
+        ]);
+
+        $this->actingAs($first)->postJson("/api/driver/trailer-loads/{$load->id}/claim")->assertOk();
+        $this->deleteJson("/api/driver/trailer-loads/{$load->id}/claim")
+            ->assertOk()
+            ->assertJsonPath('data.committed_driver', null)
+            ->assertJsonPath('data.commitment_source', null);
+        $this->actingAs($second)->getJson('/api/driver/trailer-loads')
+            ->assertJsonPath('data.open_routes.0.id', $load->id);
+        $this->postJson("/api/driver/trailer-loads/{$load->id}/claim")
+            ->assertOk()
+            ->assertJsonPath('data.committed_driver.id', $second->id);
+        $this->assertDatabaseCount('trailer_loads', 1);
+        $this->assertSame('12.50000000', $load->fresh()->operationalUnits());
+    }
+
+    public function test_unclaim_rejects_other_driver_dedicated_route_completed_load_and_admin_assignment(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        $driver = $this->user(UserRole::Driver);
+        $other = $this->user(UserRole::Driver);
+        $open = $this->load($this->location(LocationRouteType::Open), $owner);
+        $this->commit($open, $driver, DriverCommitmentSource::OpenClaim, $driver);
+        $url = "/api/driver/trailer-loads/{$open->id}/claim";
+
+        $this->actingAs($other)->deleteJson($url)->assertConflict();
+        $this->actingAs($driver)->deleteJson($url)->assertOk();
+        $this->deleteJson($url)->assertConflict();
+
+        $dedicated = $this->load($this->location(LocationRouteType::Dedicated, $driver), $owner);
+        $this->commit($dedicated, $driver, DriverCommitmentSource::Dedicated, $owner);
+        $this->deleteJson("/api/driver/trailer-loads/{$dedicated->id}/claim")->assertConflict();
+
+        $completed = $this->load($this->location(LocationRouteType::Open), $owner, TrailerLoadStatus::Completed);
+        $this->commit($completed, $driver, DriverCommitmentSource::OpenClaim, $driver);
+        $this->deleteJson("/api/driver/trailer-loads/{$completed->id}/claim")->assertConflict();
+
+        $assigned = $this->load($this->location(LocationRouteType::Open), $owner);
+        $this->commit($assigned, $driver, DriverCommitmentSource::OpenClaim, $owner);
+        $this->deleteJson("/api/driver/trailer-loads/{$assigned->id}/claim")->assertConflict();
+        $this->assertSame($driver->id, $assigned->fresh()->committed_driver_id);
     }
 
     public function test_driver_cannot_claim_a_dedicated_load(): void

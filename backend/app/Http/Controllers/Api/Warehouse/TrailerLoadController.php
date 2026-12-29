@@ -16,6 +16,14 @@ class TrailerLoadController extends Controller
 {
     public function dashboard(Request $request): JsonResponse
     {
+        $activeLoads = TrailerLoad::query()
+            ->where('status', TrailerLoadStatus::Active->value)
+            ->whereHas('location', fn ($query) => $query->where('is_active', true))
+            ->withUnitTotals()
+            ->with($this->relations())
+            ->orderBy('location_id')
+            ->get();
+
         $pending = TrailerLoad::query()
             ->where('status', TrailerLoadStatus::PendingWarehouseCount->value)
             ->withUnitTotals()
@@ -41,6 +49,7 @@ class TrailerLoadController extends Controller
                 ],
                 'pending' => TrailerLoadResource::collection($pending)->resolve($request),
                 'recent_confirmed' => TrailerLoadResource::collection($recentConfirmed)->resolve($request),
+                'active_loads' => TrailerLoadResource::collection($activeLoads)->resolve($request),
             ],
         ]);
     }

@@ -154,7 +154,7 @@ class OperationalNotificationTest extends TestCase
         DB::rollBack();
         $load->refresh();
 
-        app(TrailerSwapService::class)->swap($load, $driver);
+        app(TrailerSwapService::class)->swap($load, $driver, 'TR-NOTIFY');
         Notification::assertSentToTimes($warehouse, WarehouseLoadPending::class, 1);
         Notification::assertSentToTimes($owner, WarehouseLoadPending::class, 1);
         $confirmed = app(WarehouseConfirmationService::class)->confirm($load, $warehouse, 4, 'Counted');
@@ -192,10 +192,10 @@ class OperationalNotificationTest extends TestCase
         [$location, $load] = $this->locationAndLoad('70.00', $owner, $driver);
 
         $this->actingAs($driver)
-            ->postJson("/api/driver/trailer-loads/{$load->id}/swap")
+            ->postJson("/api/driver/trailer-loads/{$load->id}/swap", ['trailer_id' => 'TR-NOTIFY'])
             ->assertOk();
         $this->actingAs($driver)
-            ->postJson("/api/driver/trailer-loads/{$load->id}/swap")
+            ->postJson("/api/driver/trailer-loads/{$load->id}/swap", ['trailer_id' => 'TR-NOTIFY'])
             ->assertConflict();
 
         Notification::assertSentToTimes($warehouseOne, WarehouseLoadPending::class, 1);

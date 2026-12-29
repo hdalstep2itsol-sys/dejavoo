@@ -17,6 +17,19 @@ class TrailerSwapWarehouseTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_swap_requires_a_physical_trailer_id_and_preserves_the_active_load_on_validation_failure(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        $driver = $this->user(UserRole::Driver);
+        $load = $this->load($this->location(LocationRouteType::Open), $owner, $driver);
+        $url = "/api/driver/trailer-loads/{$load->id}/swap";
+
+        $this->actingAs($driver)->postJson($url)->assertUnprocessable()->assertJsonValidationErrors('trailer_id');
+        $this->postJson($url, ['trailer_id' => '   '])->assertUnprocessable()->assertJsonValidationErrors('trailer_id');
+        $this->assertSame(TrailerLoadStatus::Active, $load->fresh()->status);
+        $this->assertDatabaseCount('trailer_loads', 1);
+    }
+
     public function test_committed_driver_can_atomically_swap_an_active_open_load(): void
     {
         $owner = $this->user(UserRole::OwnerAdmin);
@@ -27,11 +40,13 @@ class TrailerSwapWarehouseTest extends TestCase
         $this->travelTo($swapTime);
 
         $response = $this->actingAs($driver)
-            ->postJson("/api/driver/trailer-loads/{$oldLoad->id}/swap")
+            ->postJson("/api/driver/trailer-loads/{$oldLoad->id}/swap", ['trailer_id' => 'TR-101'])
             ->assertOk()
             ->assertJsonPath('data.swapped_load.status', TrailerLoadStatus::PendingWarehouseCount->value)
             ->assertJsonPath('data.swapped_load.swapped_by.id', $driver->id)
+            ->assertJsonPath('data.swapped_load.trailer_id', 'TR-101')
             ->assertJsonPath('data.replacement_load.status', TrailerLoadStatus::Active->value)
+            ->assertJsonPath('data.replacement_load.trailer_id', null)
             ->assertJsonPath('data.replacement_load.committed_driver', null);
 
         $oldLoad->refresh();
@@ -60,7 +75,7 @@ class TrailerSwapWarehouseTest extends TestCase
         );
 
         $this->actingAs($otherDriver)
-            ->postJson("/api/driver/trailer-loads/{$load->id}/swap")
+            ->postJson("/api/driver/trailer-loads/{$load->id}/swap", ['trailer_id' => 'TR-102'])
             ->assertConflict()
             ->assertJsonPath('message', 'Only the committed Driver can swap this trailer/load.');
 
@@ -75,7 +90,7 @@ class TrailerSwapWarehouseTest extends TestCase
         $load = $this->load($this->location(LocationRouteType::Open), $owner);
 
         $this->actingAs($driver)
-            ->postJson("/api/driver/trailer-loads/{$load->id}/swap")
+            ->postJson("/api/driver/trailer-loads/{$load->id}/swap", ['trailer_id' => 'TR-103'])
             ->assertConflict()
             ->assertJsonPath('message', 'This route must be claimed before it can be swapped.');
     }
@@ -88,7 +103,7 @@ class TrailerSwapWarehouseTest extends TestCase
         $load = $this->load($this->location(LocationRouteType::Open), $owner, $driver);
 
         $this->actingAs($warehouseUser)
-            ->postJson("/api/driver/trailer-loads/{$load->id}/swap")
+            ->postJson("/api/driver/trailer-loads/{$load->id}/swap", ['trailer_id' => 'TR-104'])
             ->assertForbidden();
     }
 
@@ -101,7 +116,7 @@ class TrailerSwapWarehouseTest extends TestCase
         $oldLoad = $this->load($location, $owner, $oldDriver, DriverCommitmentSource::Dedicated);
 
         $response = $this->actingAs($oldDriver)
-            ->postJson("/api/driver/trailer-loads/{$oldLoad->id}/swap")
+            ->postJson("/api/driver/trailer-loads/{$oldLoad->id}/swap", ['trailer_id' => 'TR-105'])
             ->assertOk()
             ->assertJsonPath('data.swapped_load.committed_driver.id', $oldDriver->id)
             ->assertJsonPath('data.replacement_load.committed_driver.id', $currentDriver->id)
@@ -126,8 +141,8 @@ class TrailerSwapWarehouseTest extends TestCase
         $oldLoad = $this->load($location, $owner, $driver);
         $url = "/api/driver/trailer-loads/{$oldLoad->id}/swap";
 
-        $this->actingAs($driver)->postJson($url)->assertOk();
-        $this->actingAs($driver)->postJson($url)->assertConflict();
+        $this->actingAs($driver)->postJson($url, ['trailer_id' => 'TR-106'])->assertOk();
+        $this->actingAs($driver)->postJson($url, ['trailer_id' => 'TR-106'])->assertConflict();
 
         $this->assertSame(2, $location->trailerLoads()->count());
         $this->assertSame(

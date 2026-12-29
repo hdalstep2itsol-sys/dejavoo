@@ -24,6 +24,7 @@ class TrailerLoadReportService
         'warehouse_actual_count' => 'Warehouse Actual Count',
         'variance' => 'Variance',
         'warehouse_confirmed_at' => 'Warehouse Confirmed At',
+        'trailer_id' => 'Trailer ID',
     ];
 
     /**
@@ -115,6 +116,7 @@ class TrailerLoadReportService
             $load->warehouse_actual_count === null ? '' : (string) $load->warehouse_actual_count,
             $load->warehouseVariance() ?? '',
             $this->dateTime($load->warehouse_confirmed_at),
+            $load->trailer_id ?? '',
         ];
     }
 
@@ -125,8 +127,8 @@ class TrailerLoadReportService
     {
         $row = $this->exportRow($load);
 
-        foreach ([0, 4] as $index) {
-            if (preg_match('/^[=+\-@]/u', $row[$index]) === 1) {
+        foreach ([0, 4, 12] as $index) {
+            if (preg_match('/\A\s*[=+@\-\t\r]/u', $row[$index]) === 1) {
                 $row[$index] = "'".$row[$index];
             }
         }

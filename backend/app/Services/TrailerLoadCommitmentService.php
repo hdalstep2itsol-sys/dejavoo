@@ -49,6 +49,31 @@ class TrailerLoadCommitmentService
         }, 3);
     }
 
+    public function unclaim(TrailerLoad $load, User $driver): TrailerLoad
+    {
+        return DB::transaction(function () use ($load, $driver) {
+            $lockedLoad = $this->lockedLoad($load);
+
+            if ($driver->role !== UserRole::Driver
+                || $lockedLoad->status !== TrailerLoadStatus::Active
+                || $lockedLoad->location->route_type !== LocationRouteType::Open
+                || $lockedLoad->commitment_source !== DriverCommitmentSource::OpenClaim
+                || $lockedLoad->committed_driver_id !== $driver->getKey()
+                || $lockedLoad->committed_by_user_id !== $driver->getKey()) {
+                throw new TrailerLoadCommitmentException('Only your own claimed active open route can be unclaimed.');
+            }
+
+            $lockedLoad->update([
+                'committed_driver_id' => null,
+                'commitment_source' => null,
+                'committed_at' => null,
+                'committed_by_user_id' => null,
+            ]);
+
+            return $this->loadRelations($lockedLoad);
+        }, 3);
+    }
+
     public function assign(TrailerLoad $load, User $driver, User $performedBy): TrailerLoad
     {
         if ($driver->role !== UserRole::Driver || ! $driver->is_active) {

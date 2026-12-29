@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardCheck, History, LogOut } from "lucide-react";
+import { ClipboardCheck, History, LogOut, Truck } from "lucide-react";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { useAuth } from "@/auth/AuthProvider";
@@ -13,6 +13,8 @@ import type { TrailerLoad } from "@/trailer-loads/types";
 import { confirmWarehouseLoad, getWarehouseDashboard } from "./api";
 import { BrandLogo } from "@/design/BrandLogo";
 import { phaseOneFont } from "@/design/phaseOneFont";
+import { OperationalBadge } from "@/dashboards/LoadProgress";
+import { trailerProgressColors, trailerStatusForUnits } from "@/dashboards/trailerStatus";
 import "@/design/operations-theme.css";
 
 function formatDateTime(value: string | null): string {
@@ -35,6 +37,7 @@ export function WarehouseLoadsPage() {
   const router = useRouter();
   const [loads, setLoads] = useState<TrailerLoad[]>([]);
   const [recentConfirmed, setRecentConfirmed] = useState<TrailerLoad[]>([]);
+  const [activeLoads, setActiveLoads] = useState<TrailerLoad[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [selectedLoadId, setSelectedLoadId] = useState<number | null>(null);
   const [actualCount, setActualCount] = useState("");
@@ -51,6 +54,7 @@ export function WarehouseLoadsPage() {
       const dashboard = await getWarehouseDashboard();
       setLoads(dashboard.pending);
       setRecentConfirmed(dashboard.recent_confirmed);
+      setActiveLoads(dashboard.active_loads);
       setPendingCount(dashboard.summary.awaiting_warehouse_count);
       setError("");
     } catch (caught) {
@@ -68,6 +72,7 @@ export function WarehouseLoadsPage() {
         if (!cancelled) {
           setLoads(dashboard.pending);
           setRecentConfirmed(dashboard.recent_confirmed);
+          setActiveLoads(dashboard.active_loads);
           setPendingCount(dashboard.summary.awaiting_warehouse_count);
           setError("");
         }
@@ -83,10 +88,15 @@ export function WarehouseLoadsPage() {
         }
       });
 
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadPending();
+    }, 60_000);
+
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [loadPending]);
 
   function openConfirmation(loadId: number) {
     setSelectedLoadId(loadId);
@@ -144,7 +154,7 @@ export function WarehouseLoadsPage() {
       <main className={`operations-theme portal-theme min-h-screen px-4 pb-14 text-[#202923] sm:px-6 lg:px-8 ${phaseOneFont.className}`}>
         <div className="mx-auto max-w-5xl">
           <header className="-mx-4 flex items-center justify-between gap-3 border-b border-[#DDE5DF] bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"><div className="flex min-w-0 items-center gap-3"><BrandLogo compact /><div className="min-w-0"><p className="truncate text-sm font-bold">Spring Back Logistics Hub</p><p className="text-xs text-[#6B756F]">Warehouse portal</p></div></div><button type="button" disabled={loggingOut} onClick={handleLogout} className="secondary-button shrink-0" aria-label="Sign out"><LogOut className="size-4" /><span className="hidden sm:inline">{loggingOut ? "Signing out…" : "Sign out"}</span></button></header>
-          <nav aria-label="Warehouse sections" className="-mx-4 flex gap-2 overflow-x-auto border-b border-[#DDE5DF] bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"><a href="#pending-counts" className="secondary-button shrink-0"><ClipboardCheck className="size-4" />Pending counts</a><a href="#recent-history" className="secondary-button shrink-0"><History className="size-4" />Recent history</a></nav>
+          <nav aria-label="Warehouse sections" className="-mx-4 flex gap-2 overflow-x-auto border-b border-[#DDE5DF] bg-white px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"><a href="#readiness" className="secondary-button shrink-0"><Truck className="size-4" />Trailer readiness</a><a href="#pending-counts" className="secondary-button shrink-0"><ClipboardCheck className="size-4" />Pending counts</a><a href="#recent-history" className="secondary-button shrink-0"><History className="size-4" />Recent history</a></nav>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="eyebrow mt-8">Unloading workflow</p>
@@ -159,6 +169,34 @@ export function WarehouseLoadsPage() {
           <section className="panel mt-7 max-w-sm p-5">
             <p className="text-sm text-[#6B756F]">Awaiting Warehouse Count</p>
             <p className="mt-2 text-3xl font-semibold">{loading ? "—" : pendingCount}</p>
+          </section>
+
+          <section id="readiness" className="mt-10 scroll-mt-6" aria-label="Location trailer readiness">
+            <h2 className="text-2xl font-semibold">Location Trailer Readiness</h2>
+            <p className="mt-1 text-sm text-[#6B756F]">Read-only active trailer progress. Refreshes automatically.</p>
+            {loading ? (
+              <LoadingSpinner label="Loading trailer readiness" className="empty-panel mt-4" />
+            ) : activeLoads.length === 0 ? (
+              <p className="empty-panel mt-4">No active trailers are available.</p>
+            ) : (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {activeLoads.map((load) => {
+                  const fillPercent = Math.min(100, Math.max(0, Number(load.progress_percentage)));
+
+                  return <article key={load.id} className="panel p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div><p className="eyebrow">Active trailer · Load #{load.id}</p><h3 className="mt-1 text-lg font-semibold">{load.location?.name}</h3></div>
+                      <OperationalBadge units={load.operational_units} />
+                    </div>
+                    <p className="mt-4 text-2xl font-semibold">{displayUnits(load.operational_units)} <span className="text-sm font-normal text-[#6B756F]">/ {displayUnits(load.location?.haul_threshold ?? "0")} mattresses</span></p>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#E8F0E9]" role="progressbar" aria-valuenow={fillPercent} aria-valuemin={0} aria-valuemax={100} aria-label={`${load.location?.name} trailer fill percentage`}>
+                      <div className={`h-full rounded-full ${trailerProgressColors[trailerStatusForUnits(load.operational_units)]}`} style={{ width: `${fillPercent}%` }} />
+                    </div>
+                    <p className="mt-2 text-sm text-[#6B756F]">{displayUnits(load.progress_percentage)}% of threshold · {load.location?.route_type === "dedicated" ? "Dedicated route" : "Open route"}</p>
+                  </article>;
+                })}
+              </div>
+            )}
           </section>
 
           <section id="pending-counts" className="mt-10 grid scroll-mt-6 gap-4" aria-label="Pending counts">
@@ -181,6 +219,7 @@ export function WarehouseLoadsPage() {
                         : "Not recorded"}
                     />
                     <LoadDetail label="Swapped" value={formatDateTime(load.swapped_at)} />
+                    <LoadDetail label="Trailer ID" value={load.trailer_id ?? "Not recorded"} />
                     <LoadDetail label="Load started" value={formatDateTime(load.started_at)} />
                     <LoadDetail label="Status" value="Pending warehouse count" />
                     <LoadDetail label="Calculated units" value={displayUnits(load.calculated_units)} />
@@ -262,11 +301,11 @@ export function WarehouseLoadsPage() {
               <p className="empty-panel mt-4">No recent confirmations.</p>
             ) : (
               <div className="mt-4">
-                <div className="grid gap-3 md:hidden">{recentConfirmed.map((load) => <article key={load.id} className="panel p-4"><h3 className="font-semibold">{load.location?.name}</h3><p className="mt-1 text-xs text-[#6B756F]">Confirmed {formatDateTime(load.warehouse_confirmed_at)}</p><dl className="mt-3 grid grid-cols-3 gap-3 text-sm"><LoadDetail label="Calculated" value={displayUnits(load.calculated_units)} /><LoadDetail label="Actual" value={String(load.warehouse_actual_count ?? "—")} /><LoadDetail label="Variance" value={load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)} /></dl>{load.warehouse_notes && <p className="mt-3 border-t border-[#DDE5DF] pt-3 text-sm text-[#53635A]">{load.warehouse_notes}</p>}</article>)}</div>
+                <div className="grid gap-3 md:hidden">{recentConfirmed.map((load) => <article key={load.id} className="panel p-4"><h3 className="font-semibold">{load.location?.name}</h3><p className="mt-1 text-xs text-[#6B756F]">Trailer ID: {load.trailer_id ?? "Not recorded"} · Confirmed {formatDateTime(load.warehouse_confirmed_at)}</p><dl className="mt-3 grid grid-cols-3 gap-3 text-sm"><LoadDetail label="Calculated" value={displayUnits(load.calculated_units)} /><LoadDetail label="Actual" value={String(load.warehouse_actual_count ?? "—")} /><LoadDetail label="Variance" value={load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)} /></dl>{load.warehouse_notes && <p className="mt-3 border-t border-[#DDE5DF] pt-3 text-sm text-[#53635A]">{load.warehouse_notes}</p>}</article>)}</div>
                 <div className="panel hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[900px] text-left text-sm">
-                  <thead className="bg-[#F8FAF8] text-[#6B756F]"><tr><th className="px-4 py-3 font-medium">Location</th><th className="px-4 py-3 font-medium">Calculated units</th><th className="px-4 py-3 font-medium">Actual count</th><th className="px-4 py-3 font-medium">Variance</th><th className="px-4 py-3 font-medium">Notes</th><th className="px-4 py-3 font-medium">Confirmed at</th></tr></thead>
-                  <tbody className="divide-y divide-[#DDE5DF]">{recentConfirmed.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{displayUnits(load.calculated_units)}</td><td className="px-4 py-4">{load.warehouse_actual_count}</td><td className="px-4 py-4">{load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</td><td className="max-w-xs whitespace-normal px-4 py-4">{load.warehouse_notes ?? "—"}</td><td className="px-4 py-4">{formatDateTime(load.warehouse_confirmed_at)}</td></tr>)}</tbody>
+                  <thead className="bg-[#F8FAF8] text-[#6B756F]"><tr><th className="px-4 py-3 font-medium">Location</th><th className="px-4 py-3 font-medium">Trailer ID</th><th className="px-4 py-3 font-medium">Calculated units</th><th className="px-4 py-3 font-medium">Actual count</th><th className="px-4 py-3 font-medium">Variance</th><th className="px-4 py-3 font-medium">Notes</th><th className="px-4 py-3 font-medium">Confirmed at</th></tr></thead>
+                  <tbody className="divide-y divide-[#DDE5DF]">{recentConfirmed.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{load.trailer_id ?? "Not recorded"}</td><td className="px-4 py-4">{displayUnits(load.calculated_units)}</td><td className="px-4 py-4">{load.warehouse_actual_count}</td><td className="px-4 py-4">{load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</td><td className="max-w-xs whitespace-normal px-4 py-4">{load.warehouse_notes ?? "—"}</td><td className="px-4 py-4">{formatDateTime(load.warehouse_confirmed_at)}</td></tr>)}</tbody>
                 </table>
                 </div>
               </div>

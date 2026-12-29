@@ -173,7 +173,7 @@ class DemoDataCommandTest extends TestCase
             ->firstOrFail();
 
         $this->actingAs($mike)
-            ->postJson("/api/driver/trailer-loads/{$load->id}/swap")
+            ->postJson("/api/driver/trailer-loads/{$load->id}/swap", ['trailer_id' => 'TR-DEMO'])
             ->assertOk();
         $this->assertDatabaseCount('trailer_loads', 14);
 

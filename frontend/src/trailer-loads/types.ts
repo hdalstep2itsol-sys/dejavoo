@@ -7,6 +7,7 @@ export interface TrailerLoad {
   id: number;
   location_id: number;
   status: TrailerLoadStatus;
+  trailer_id: string | null;
   started_at: string;
   calculated_units: string;
   manual_adjustment_units: string;

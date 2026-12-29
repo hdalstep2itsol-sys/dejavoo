@@ -19,9 +19,14 @@ class TrailerSwapService
     /**
      * @return array{swapped_load: TrailerLoad, replacement_load: TrailerLoad}
      */
-    public function swap(TrailerLoad $load, User $driver): array
+    public function swap(TrailerLoad $load, User $driver, string $trailerId): array
     {
-        return DB::transaction(function () use ($load, $driver) {
+        $trailerId = trim($trailerId);
+        if ($trailerId === '' || mb_strlen($trailerId) > 64) {
+            throw new TrailerLoadLifecycleException('A physical Trailer ID is required (maximum 64 characters).');
+        }
+
+        return DB::transaction(function () use ($load, $driver, $trailerId) {
             $location = Location::query()
                 ->whereKey($load->location_id)
                 ->lockForUpdate()
@@ -50,6 +55,7 @@ class TrailerSwapService
                 'status' => TrailerLoadStatus::PendingWarehouseCount,
                 'swapped_at' => $swappedAt,
                 'swapped_by_user_id' => $driver->getKey(),
+                'trailer_id' => $trailerId,
             ]);
 
             $replacementLoad = $this->loadService->initialize(

@@ -171,9 +171,13 @@ class OperationsReportTest extends TestCase
         $this->getJson('/api/admin/operations-reports?report_type=transactions&period=year')->assertJsonPath('meta.total', 2);
         $this->getJson('/api/admin/operations-reports?report_type=loads&period=all')->assertJsonPath('meta.total', 1);
         $this->getJson('/api/admin/operations-reports?report_type=warehouse&period=all')->assertJsonPath('meta.total', 0);
-        $load->forceFill(['status' => TrailerLoadStatus::Completed, 'swapped_at' => '2026-11-10 13:00:00', 'warehouse_actual_count' => 3, 'warehouse_confirmed_at' => '2026-11-10 14:00:00'])->save();
+        $load->forceFill(['status' => TrailerLoadStatus::Completed, 'trailer_id' => 'TR-OPS-1', 'swapped_at' => '2026-11-10 13:00:00', 'warehouse_actual_count' => 3, 'warehouse_confirmed_at' => '2026-11-10 14:00:00'])->save();
         $this->getJson('/api/admin/operations-reports?report_type=warehouse&period=all')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.7', '1.00000000');
         $this->getJson('/api/admin/operations-reports?report_type=loads&period=all')->assertJsonPath('data.0.13', '40 days 13 hours 0 minutes');
+        $this->getJson('/api/admin/operations-reports?report_type=loads&period=all')->assertJsonPath('data.0.14', 'TR-OPS-1');
+        $this->getJson('/api/admin/operations-reports?report_type=warehouse&period=all')->assertJsonPath('data.0.9', 'TR-OPS-1');
+        $this->assertStringContainsString('TR-OPS-1', $this->get('/api/admin/operations-reports/export/csv?report_type=loads&period=all')->streamedContent());
+        $this->assertStringContainsString('TR-OPS-1', $this->sheet($this->get('/api/admin/operations-reports/export/xlsx?report_type=warehouse&period=all')->baseResponse->getFile()->getPathname()));
         TrailerLoadAdjustment::query()->create(['trailer_load_id' => $load->id, 'unit_delta' => '-0.25000000', 'reason' => 'Correction', 'created_by_user_id' => $owner->id]);
         $this->getJson('/api/admin/operations-reports?report_type=adjustments&period=week')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.3', '-0.25000000');
         $this->getJson('/api/admin/operations-reports?report_type=warehouse&period=all')->assertJsonPath('data.0.7', '1.25000000');

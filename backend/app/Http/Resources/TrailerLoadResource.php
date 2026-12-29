@@ -13,6 +13,7 @@ class TrailerLoadResource extends JsonResource
             'id' => $this->id,
             'location_id' => $this->location_id,
             'status' => $this->status->value,
+            'trailer_id' => $this->trailer_id,
             'started_at' => $this->started_at?->toIso8601String(),
             'calculated_units' => $this->calculatedUnits(),
             'manual_adjustment_units' => $this->manualAdjustmentUnits(),
