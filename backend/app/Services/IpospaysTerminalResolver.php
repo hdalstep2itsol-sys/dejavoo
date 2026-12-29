@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\IpospaysFeedEventStatus;
+use App\Enums\LocationTrackingMode;
 use App\Exceptions\IpospaysTerminalResolutionException;
 use App\Models\DejavooTerminal;
 
@@ -45,7 +46,7 @@ class IpospaysTerminalResolver
         }
 
         $terminal->loadMissing('location');
-        if (! $terminal->location->is_active) {
+        if (! $terminal->location->is_active || $terminal->location->tracking_mode !== LocationTrackingMode::Live) {
             throw new IpospaysTerminalResolutionException(
                 IpospaysFeedEventStatus::LocationInactive,
                 'location_inactive',

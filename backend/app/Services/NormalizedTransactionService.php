@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\LocationTrackingMode;
 use App\Enums\NormalizedTransactionType;
 use App\Exceptions\NormalizedTransactionException;
 use App\Models\DejavooTerminal;
@@ -43,6 +44,9 @@ class NormalizedTransactionService
             $dejavooTerminalId,
         ) {
             $location = Location::query()->findOrFail($locationId);
+            if ($location->tracking_mode !== LocationTrackingMode::Live) {
+                throw new NormalizedTransactionException('Forecast locations cannot receive payment transactions.');
+            }
             $load = $this->resolveLoad($location, $occurredAt);
             $this->validateTerminal($location, $dejavooTerminalId);
 

@@ -12,6 +12,7 @@ class LocationResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'tracking_mode' => $this->tracking_mode->value,
             'unit_price' => $this->unit_price,
             'haul_threshold' => $this->haul_threshold,
             'early_warning_threshold' => $this->early_warning_threshold,

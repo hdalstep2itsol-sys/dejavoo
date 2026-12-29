@@ -1,4 +1,5 @@
 export type LocationRouteType = "open" | "dedicated";
+export type LocationTrackingMode = "live" | "forecast";
 
 export interface DriverOption {
   id: number;
@@ -20,6 +21,7 @@ export interface TerminalMapping {
 export interface Location {
   id: number;
   name: string;
+  tracking_mode: LocationTrackingMode;
   unit_price: string;
   haul_threshold: string;
   early_warning_threshold: string | null;
@@ -38,6 +40,7 @@ export interface Location {
 
 export interface LocationInput {
   name: string;
+  tracking_mode: LocationTrackingMode;
   unit_price: string;
   haul_threshold: string;
   early_warning_threshold: string | null;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Enums\LocationTrackingMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreTerminalRequest;
 use App\Http\Requests\Admin\UpdateActiveStatusRequest;
@@ -17,6 +18,7 @@ class DejavooTerminalController extends Controller
         StoreTerminalRequest $request,
         Location $location,
     ): JsonResponse {
+        abort_if($location->tracking_mode !== LocationTrackingMode::Live, 422, 'Forecast locations cannot have Dejavoo terminals.');
         $terminal = $location->terminals()->create($request->validated());
 
         return (new DejavooTerminalResource($terminal))

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\LocationRouteType;
+use App\Enums\LocationTrackingMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreLocationRequest;
 use App\Http\Requests\Admin\UpdateActiveStatusRequest;
@@ -37,6 +38,7 @@ class LocationController extends Controller
         OperationalNotificationService $notifications,
     ): JsonResponse {
         $data = $request->validated();
+        $data['tracking_mode'] ??= LocationTrackingMode::Live->value;
 
         if ($data['route_type'] === LocationRouteType::Open->value) {
             $data['dedicated_driver_id'] = null;
@@ -44,7 +46,9 @@ class LocationController extends Controller
 
         $location = DB::transaction(function () use ($data, $request, $priceService, $notifications) {
             $location = Location::query()->create($data);
-            $priceService->createInitial($location, $request->user());
+            if ($location->tracking_mode === LocationTrackingMode::Live) {
+                $priceService->createInitial($location, $request->user());
+            }
             if ($location->route_type === LocationRouteType::Dedicated) {
                 $notifications->notifyDedicatedDriverChanged($location, null, $location->dedicated_driver_id);
             }
@@ -83,7 +87,7 @@ class LocationController extends Controller
             $newUnitPrice = $data['unit_price'] ?? null;
             unset($data['unit_price']);
 
-            if ($newUnitPrice !== null
+            if ($lockedLocation->tracking_mode === LocationTrackingMode::Live && $newUnitPrice !== null
                 && bccomp((string) $newUnitPrice, (string) $lockedLocation->unit_price, 2) !== 0) {
                 $priceService->changeCurrentPrice(
                     $lockedLocation,

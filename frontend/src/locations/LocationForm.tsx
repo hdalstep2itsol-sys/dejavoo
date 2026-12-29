@@ -1,11 +1,12 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import type { DriverOption, LocationInput, LocationRouteType } from "./types";
+import type { DriverOption, LocationInput, LocationRouteType, LocationTrackingMode } from "./types";
 import { FieldError } from "@/design/FeedbackToast";
 
 const emptyLocation: LocationInput = {
   name: "",
+  tracking_mode: "live",
   unit_price: "",
   haul_threshold: "70.00",
   early_warning_threshold: null,
@@ -22,6 +23,7 @@ export function LocationForm({
   onCancel,
   errors = {},
   onInput,
+  modeLocked = false,
 }: {
   drivers: DriverOption[];
   initialValue?: LocationInput;
@@ -31,6 +33,7 @@ export function LocationForm({
   onCancel?: () => void;
   errors?: Record<string, string[]>;
   onInput?: () => void;
+  modeLocked?: boolean;
 }) {
   const [form, setForm] = useState<LocationInput>(initialValue);
 
@@ -51,6 +54,18 @@ export function LocationForm({
   return (
     <form className="grid gap-5" onSubmit={handleSubmit}>
       <label className="grid gap-2 text-sm font-semibold text-[#202923]">
+        Tracking mode
+        <select value={form.tracking_mode} disabled={modeLocked} onChange={(event) => {
+          const tracking_mode = event.target.value as LocationTrackingMode;
+          setForm({ ...form, tracking_mode, unit_price: tracking_mode === "forecast" ? "0.00" : "", early_warning_threshold: null, route_type: "open", dedicated_driver_id: null });
+          onInput?.();
+        }} className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45]">
+          <option value="live">Live (Dejavoo)</option>
+          <option value="forecast">Forecast (Historical)</option>
+        </select>
+        <FieldError message={errors.tracking_mode?.[0]} />
+      </label>
+      <label className="grid gap-2 text-sm font-semibold text-[#202923]">
         Location name
         <input
           required
@@ -64,7 +79,7 @@ export function LocationForm({
       </label>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="grid gap-2 text-sm font-semibold text-[#202923]">
+        {form.tracking_mode === "live" && <label className="grid gap-2 text-sm font-semibold text-[#202923]">
           Price per unit
           <input
             required
@@ -77,7 +92,7 @@ export function LocationForm({
             className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
           />
           <FieldError message={errors.unit_price?.[0]} />
-        </label>
+        </label>}
         <label className="grid gap-2 text-sm font-semibold text-[#202923]">
           Haul threshold
           <input
@@ -94,7 +109,7 @@ export function LocationForm({
         </label>
       </div>
 
-      <label className="grid gap-2 text-sm font-semibold text-[#202923]">
+      {form.tracking_mode === "live" && <label className="grid gap-2 text-sm font-semibold text-[#202923]">
         Early warning units (optional)
         <input
           type="number"
@@ -111,9 +126,9 @@ export function LocationForm({
         />
         <FieldError message={errors.early_warning_threshold?.[0]} />
         <span className="text-xs font-normal text-[#6B756F]">Leave blank until an early warning threshold is approved.</span>
-      </label>
+      </label>}
 
-      <label className="grid gap-2 text-sm font-semibold text-[#202923]">
+      {form.tracking_mode === "live" && <label className="grid gap-2 text-sm font-semibold text-[#202923]">
         Route type
         <select
           value={form.route_type}
@@ -125,9 +140,9 @@ export function LocationForm({
           <option value="dedicated">Dedicated</option>
         </select>
         <FieldError message={errors.route_type?.[0]} />
-      </label>
+      </label>}
 
-      {form.route_type === "dedicated" && (
+      {form.tracking_mode === "live" && form.route_type === "dedicated" && (
         <label className="grid gap-2 text-sm font-semibold text-[#202923]">
           Dedicated driver
           <select

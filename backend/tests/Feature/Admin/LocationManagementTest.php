@@ -3,16 +3,39 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\LocationRouteType;
+use App\Enums\LocationTrackingMode;
 use App\Enums\UserRole;
 use App\Models\DejavooTerminal;
 use App\Models\Location;
 use App\Models\User;
+use App\Services\TrailerLoadService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class LocationManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_forecast_location_is_separate_from_live_trailers_and_terminals(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        $created = $this->actingAs($owner)->postJson('/api/admin/locations', [
+            'name' => 'East Center',
+            'tracking_mode' => 'forecast',
+            'unit_price' => '0.00',
+            'haul_threshold' => '70.00',
+            'route_type' => 'open',
+        ])->assertCreated()->assertJsonPath('data.tracking_mode', 'forecast');
+
+        $location = Location::query()->findOrFail($created->json('data.id'));
+        $this->assertSame(LocationTrackingMode::Forecast, $location->tracking_mode);
+        $this->assertSame(0, $location->priceHistory()->count());
+        $this->actingAs($owner)->postJson("/api/admin/locations/{$location->id}/terminals", [
+            'tpn' => 'FORECAST-ONLY',
+        ])->assertUnprocessable();
+        $this->expectException(\InvalidArgumentException::class);
+        app(TrailerLoadService::class)->initialize($location, $owner, now()->toDateTimeString());
+    }
 
     public function test_unauthenticated_admin_request_returns_unauthorized_for_any_client(): void
     {

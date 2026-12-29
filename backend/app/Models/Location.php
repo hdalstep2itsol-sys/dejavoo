@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\LocationRouteType;
+use App\Enums\LocationTrackingMode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,7 @@ class Location extends Model
 
     protected $fillable = [
         'name',
+        'tracking_mode',
         'unit_price',
         'haul_threshold',
         'early_warning_threshold',
@@ -29,6 +31,7 @@ class Location extends Model
             'haul_threshold' => 'decimal:2',
             'early_warning_threshold' => 'decimal:2',
             'route_type' => LocationRouteType::class,
+            'tracking_mode' => LocationTrackingMode::class,
             'is_active' => 'boolean',
         ];
     }
@@ -56,5 +59,10 @@ class Location extends Model
     public function priceHistory(): HasMany
     {
         return $this->hasMany(LocationPriceHistory::class);
+    }
+
+    public function forecastObservations(): HasMany
+    {
+        return $this->hasMany(ForecastObservation::class);
     }
 }

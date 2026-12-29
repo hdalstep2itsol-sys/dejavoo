@@ -22,7 +22,7 @@ class UpdateLocationRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'unit_price' => ['sometimes', 'required', 'numeric', 'gt:0', 'decimal:0,2'],
+            'unit_price' => ['sometimes', 'required', 'numeric', 'decimal:0,2', Rule::when($this->route('location')?->tracking_mode?->value === 'forecast', ['in:0,0.0,0.00'], ['gt:0'])],
             'haul_threshold' => ['sometimes', 'required', 'numeric', 'gt:0', 'decimal:0,2'],
             'early_warning_threshold' => ['sometimes', 'nullable', 'numeric', 'gt:0', 'decimal:0,2'],
             'route_type' => ['sometimes', 'required', Rule::enum(LocationRouteType::class)],
@@ -38,6 +38,12 @@ class UpdateLocationRequest extends FormRequest
                 /** @var Location $location */
                 $location = $this->route('location');
                 $routeType = $this->input('route_type', $location->route_type->value);
+                if ($location->tracking_mode->value === 'forecast'
+                    && ($routeType !== LocationRouteType::Open->value
+                        || $this->filled('dedicated_driver_id')
+                        || $this->filled('early_warning_threshold'))) {
+                    $validator->errors()->add('route_type', 'Forecast locations cannot have live driver or notification settings.');
+                }
                 $driverId = match (true) {
                     $this->exists('dedicated_driver_id') => $this->input('dedicated_driver_id'),
                     $routeType === LocationRouteType::Open->value => null,

@@ -280,6 +280,25 @@ The application is deployed and undergoing ongoing UI improvements, testing, and
 
 **Future development:** Predictive trailer forecasting.
 
+Phase 2A stores historical `INCOMING` observations separately in `forecast_observations`.
+Existing locations remain Live; East Center, Harding, and Omohundro are Forecast
+locations with a 70-unit target. Forecast locations do not receive POS terminals,
+payment transactions, or operational trailer loads. Their `unit_price` is `0.00`
+because the existing location schema requires a decimal price; it is not a POS price.
+
+After applying the additive migration, import a local copy of the source workbook:
+
+```bash
+cd backend
+php artisan forecast:import-incoming "/path/to/SPRING BACK LOG.xlsx"
+```
+
+The command reads only the `INCOMING` sheet. It is repeatable: source sheet/row
+identity prevents duplicate imports, and changed source rows are flagged for review.
+Rows with uncertain location, date, time, or quantity are retained with a
+`review_reason`; a missing time remains null. The workbook itself is not committed.
+No forecast estimate is calculated in Phase 2A.
+
 Historical transaction times, mattress counts, trailer cycles, and warehouse confirmations will help estimate when trailers are likely to reach collection readiness.
 
 Forecasting should be developed without changing historical data or existing operational calculations.

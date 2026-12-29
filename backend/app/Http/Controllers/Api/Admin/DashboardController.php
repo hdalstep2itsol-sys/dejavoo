@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\LocationRouteType;
+use App\Enums\LocationTrackingMode;
 use App\Enums\TrailerLoadStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\LoadHistoryRequest;
@@ -21,6 +22,7 @@ class DashboardController extends Controller
     ): JsonResponse {
         $locations = Location::query()
             ->where('is_active', true)
+            ->where('tracking_mode', LocationTrackingMode::Live->value)
             ->with('dedicatedDriver:id,name,email,is_active')
             ->orderBy('name')
             ->get();
