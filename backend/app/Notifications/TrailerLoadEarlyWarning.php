@@ -20,6 +20,7 @@ class TrailerLoadEarlyWarning extends Notification implements ShouldQueue
         public readonly string $warningThreshold,
         public readonly string $haulThreshold,
         public readonly string $driverName,
+        public readonly bool $isForecast = false,
     ) {
         $this->afterCommit();
     }
@@ -38,9 +39,11 @@ class TrailerLoadEarlyWarning extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Trailer Almost Ready — {$this->locationName}")
+            ->subject(($this->isForecast ? 'Forecast: ' : '')."Trailer Almost Ready — {$this->locationName}")
             ->greeting("Hello {$notifiable->name},")
-            ->line("The trailer at {$this->locationName} has reached {$this->operationalUnits} mattresses and is approaching the pickup threshold of {$this->haulThreshold}.")
+            ->line($this->isForecast
+                ? "Historical-data estimate: the trailer at {$this->locationName} may be near {$this->operationalUnits} mattresses, approaching {$this->haulThreshold}. This is not a confirmed count."
+                : "The trailer at {$this->locationName} has reached {$this->operationalUnits} mattresses and is approaching the pickup threshold of {$this->haulThreshold}.")
             ->line('Please keep this location in mind for upcoming pickup planning.')
             ->salutation('Spring Back Logistics Hub');
     }

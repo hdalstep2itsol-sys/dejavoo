@@ -2,6 +2,9 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\LocationTrackingMode;
+use App\Enums\TrailerLoadStatus;
+use App\Services\ForecastEngine;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -9,6 +12,13 @@ class TrailerLoadResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $isForecast = $this->whenLoaded('location', fn () => $this->location->tracking_mode === LocationTrackingMode::Forecast, false);
+        $forecast = $isForecast
+            ? ($this->status === TrailerLoadStatus::Active
+                ? app(ForecastEngine::class)->forLoad($this->resource)
+                : $this->forecast_snapshot)
+            : null;
+
         return [
             'id' => $this->id,
             'location_id' => $this->location_id,
@@ -18,6 +28,8 @@ class TrailerLoadResource extends JsonResource
             'calculated_units' => $this->calculatedUnits(),
             'manual_adjustment_units' => $this->manualAdjustmentUnits(),
             'operational_units' => $this->operationalUnits(),
+            'tracking_mode' => $isForecast ? 'forecast' : 'live',
+            'forecast' => $forecast,
             'operational_status' => $this->whenLoaded(
                 'location',
                 fn () => $this->operationalStatus(),
@@ -31,6 +43,7 @@ class TrailerLoadResource extends JsonResource
                 'name' => $this->location->name,
                 'route_type' => $this->location->route_type->value,
                 'haul_threshold' => $this->location->haul_threshold,
+                'tracking_mode' => $this->location->tracking_mode->value,
             ]),
             'created_by' => $this->whenLoaded('createdBy', fn () => [
                 'id' => $this->createdBy->id,
@@ -76,6 +89,7 @@ class TrailerLoadResource extends JsonResource
             ),
             'warehouse_actual_count' => $this->warehouse_actual_count,
             'warehouse_variance' => $this->warehouseVariance(),
+            'forecast_variance' => $this->forecastVariance(),
             'warehouse_notes' => $this->warehouse_notes,
             'warehouse_confirmed_at' => $this->warehouse_confirmed_at?->toIso8601String(),
             'warehouse_confirmed_by' => $this->whenLoaded(

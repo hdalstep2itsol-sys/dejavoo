@@ -37,12 +37,6 @@ class StoreLocationRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 $this->validateRouteAssignment($validator, $this->input('route_type'), $this->input('dedicated_driver_id'));
-                if ($this->input('tracking_mode', 'live') === 'forecast'
-                    && ($this->input('route_type') !== LocationRouteType::Open->value
-                        || $this->filled('dedicated_driver_id')
-                        || $this->filled('early_warning_threshold'))) {
-                    $validator->errors()->add('tracking_mode', 'Forecast locations cannot have live driver or notification settings.');
-                }
             },
         ];
     }

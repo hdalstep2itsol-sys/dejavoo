@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Enums\LocationTrackingMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreTrailerLoadAdjustmentRequest;
 use App\Http\Resources\TrailerLoadAdjustmentResource;
@@ -11,6 +12,7 @@ use App\Services\OperationalNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class TrailerLoadAdjustmentController extends Controller
 {
@@ -33,6 +35,12 @@ class TrailerLoadAdjustmentController extends Controller
         TrailerLoad $trailerLoad,
         OperationalNotificationService $notifications,
     ): JsonResponse {
+        if ($location->tracking_mode === LocationTrackingMode::Forecast) {
+            throw ValidationException::withMessages([
+                'unit_delta' => 'Forecast loads use historical estimates and cannot receive operational unit adjustments.',
+            ]);
+        }
+
         $adjustment = DB::transaction(function () use ($request, $trailerLoad, $notifications) {
             $adjustment = $trailerLoad->adjustments()->create([
                 ...$request->validated(),

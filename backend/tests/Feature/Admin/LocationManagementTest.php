@@ -16,7 +16,7 @@ class LocationManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_forecast_location_is_separate_from_live_trailers_and_terminals(): void
+    public function test_forecast_location_can_have_a_load_but_not_pos_terminals_or_price_history(): void
     {
         $owner = $this->user(UserRole::OwnerAdmin);
         $created = $this->actingAs($owner)->postJson('/api/admin/locations', [
@@ -33,8 +33,30 @@ class LocationManagementTest extends TestCase
         $this->actingAs($owner)->postJson("/api/admin/locations/{$location->id}/terminals", [
             'tpn' => 'FORECAST-ONLY',
         ])->assertUnprocessable();
-        $this->expectException(\InvalidArgumentException::class);
-        app(TrailerLoadService::class)->initialize($location, $owner, now()->toDateTimeString());
+        $load = app(TrailerLoadService::class)->initialize($location, $owner, now()->toDateTimeString());
+        $this->assertSame($location->id, $load->location_id);
+        $this->assertSame(0, $load->normalizedTransactions()->count());
+    }
+
+    public function test_forecast_location_uses_existing_dedicated_driver_and_warning_validation(): void
+    {
+        $owner = $this->user(UserRole::OwnerAdmin);
+        $driver = $this->user(UserRole::Driver);
+        $created = $this->actingAs($owner)->postJson('/api/admin/locations', [
+            'name' => 'Harding', 'tracking_mode' => 'forecast', 'unit_price' => '0.00',
+            'haul_threshold' => '70.00', 'early_warning_threshold' => '60.00',
+            'route_type' => 'dedicated', 'dedicated_driver_id' => $driver->id,
+        ])->assertCreated();
+
+        $location = Location::query()->findOrFail($created->json('data.id'));
+        $this->assertSame($driver->id, $location->dedicated_driver_id);
+        $this->assertSame('60.00', $location->early_warning_threshold);
+        $load = app(TrailerLoadService::class)->initialize($location, $owner, now()->toIso8601String());
+        $this->assertSame($driver->id, $load->committed_driver_id);
+
+        $this->actingAs($owner)->putJson("/api/admin/locations/{$location->id}", [
+            'route_type' => 'dedicated', 'dedicated_driver_id' => $owner->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('dedicated_driver_id');
     }
 
     public function test_unauthenticated_admin_request_returns_unauthorized_for_any_client(): void

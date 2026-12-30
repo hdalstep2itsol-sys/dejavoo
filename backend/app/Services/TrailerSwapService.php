@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\LocationTrackingMode;
 use App\Enums\TrailerLoadStatus;
 use App\Exceptions\TrailerLoadLifecycleException;
 use App\Models\Location;
@@ -14,6 +15,7 @@ class TrailerSwapService
     public function __construct(
         private readonly TrailerLoadService $loadService,
         private readonly OperationalNotificationService $notifications,
+        private readonly ForecastEngine $forecastEngine,
     ) {}
 
     /**
@@ -51,11 +53,16 @@ class TrailerSwapService
 
             $swappedAt = now();
 
+            $forecastSnapshot = $location->tracking_mode === LocationTrackingMode::Forecast
+                ? $this->forecastEngine->forLocation($location, $lockedLoad->started_at, $swappedAt)
+                : null;
+
             $lockedLoad->update([
                 'status' => TrailerLoadStatus::PendingWarehouseCount,
                 'swapped_at' => $swappedAt,
                 'swapped_by_user_id' => $driver->getKey(),
                 'trailer_id' => $trailerId,
+                'forecast_snapshot' => $forecastSnapshot,
             ]);
 
             $replacementLoad = $this->loadService->initialize(
@@ -76,7 +83,7 @@ class TrailerSwapService
     private function loadRelations(TrailerLoad $load): TrailerLoad
     {
         return $load->refresh()->load([
-            'location:id,name,haul_threshold,route_type,dedicated_driver_id',
+            'location:id,name,haul_threshold,route_type,dedicated_driver_id,tracking_mode',
             'createdBy:id,name,email,is_active',
             'committedDriver:id,name,email,is_active',
             'committedBy:id,name,email,is_active',

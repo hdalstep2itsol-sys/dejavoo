@@ -25,6 +25,9 @@ class TrailerLoadReportService
         'variance' => 'Variance',
         'warehouse_confirmed_at' => 'Warehouse Confirmed At',
         'trailer_id' => 'Trailer ID',
+        'tracking_mode' => 'Tracking Mode',
+        'forecast_at_swap' => 'Forecast at Swap',
+        'actual_minus_forecast' => 'Actual Minus Forecast',
     ];
 
     /**
@@ -36,7 +39,7 @@ class TrailerLoadReportService
         $query = TrailerLoad::query()
             ->withUnitTotals()
             ->with([
-                'location:id,name,route_type,haul_threshold',
+                'location:id,name,route_type,haul_threshold,tracking_mode',
                 'committedDriver:id,name,is_active',
                 'swappedBy:id,name,is_active',
             ]);
@@ -117,6 +120,9 @@ class TrailerLoadReportService
             $load->warehouseVariance() ?? '',
             $this->dateTime($load->warehouse_confirmed_at),
             $load->trailer_id ?? '',
+            $load->location->tracking_mode->value,
+            $load->forecast_snapshot['estimated_units'] ?? '',
+            $load->forecastVariance() ?? '',
         ];
     }
 

@@ -38,12 +38,6 @@ class UpdateLocationRequest extends FormRequest
                 /** @var Location $location */
                 $location = $this->route('location');
                 $routeType = $this->input('route_type', $location->route_type->value);
-                if ($location->tracking_mode->value === 'forecast'
-                    && ($routeType !== LocationRouteType::Open->value
-                        || $this->filled('dedicated_driver_id')
-                        || $this->filled('early_warning_threshold'))) {
-                    $validator->errors()->add('route_type', 'Forecast locations cannot have live driver or notification settings.');
-                }
                 $driverId = match (true) {
                     $this->exists('dedicated_driver_id') => $this->input('dedicated_driver_id'),
                     $routeType === LocationRouteType::Open->value => null,

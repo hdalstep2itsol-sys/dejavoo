@@ -143,7 +143,7 @@ export default function LocationsPage() {
                       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                         <div><dt className="text-xs text-[#6B756F]">Mode / price</dt><dd className="mt-1 font-medium">{location.tracking_mode === "forecast" ? "Forecast · N/A" : `Live · ${money(location.unit_price)}`}</dd></div>
                         <div><dt className="text-xs text-[#6B756F]">Haul threshold</dt><dd className="mt-1 font-medium">{location.haul_threshold}</dd></div>
-                        <div><dt className="text-xs text-[#6B756F]">Route / driver</dt><dd className="mt-1 font-medium">{location.tracking_mode === "forecast" ? "Historical only" : driverName(location)}</dd></div>
+                        <div><dt className="text-xs text-[#6B756F]">Route / driver</dt><dd className="mt-1 font-medium">{driverName(location)}</dd></div>
                         <div><dt className="text-xs text-[#6B756F]">Terminal mappings</dt><dd className="mt-1 font-medium">{location.tracking_mode === "forecast" ? "Not applicable" : `${location.terminal_summary.active} / ${location.terminal_summary.total} active`}</dd></div>
                       </dl>
                       <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#DDE5DF] pt-3 text-sm"><Link href={`/admin/locations/${location.id}`} className="inline-flex items-center gap-1 font-semibold text-[#356B45]">View details <ArrowRight className="size-4" /></Link><button type="button" onClick={() => setConfirmLocation(location)} className="font-medium text-[#6B756F] hover:text-[#202923]">{location.is_active ? "Deactivate" : "Activate"}</button></div>
@@ -157,7 +157,7 @@ export default function LocationsPage() {
                       <tr key={location.id} className="hover:bg-[#FAFCFA]">
                         <td className="px-5 py-4"><Link href={`/admin/locations/${location.id}`} className="font-semibold text-[#202923] hover:text-[#356B45]">{location.name}</Link></td>
                         <td className="px-5 py-4">{location.tracking_mode === "forecast" ? "Forecast · N/A" : `Live · ${money(location.unit_price)}`}</td><td className="px-5 py-4">{location.haul_threshold}</td>
-                        <td className="px-5 py-4">{location.tracking_mode === "forecast" ? "Historical only" : <><span className="font-medium capitalize">{location.route_type}</span><span className="mt-0.5 block text-xs text-[#6B756F]">{driverName(location)}</span></>}</td>
+                        <td className="px-5 py-4"><span className="font-medium capitalize">{location.route_type}</span><span className="mt-0.5 block text-xs text-[#6B756F]">{driverName(location)}</span></td>
                         <td className="px-5 py-4">{location.tracking_mode === "forecast" ? "Not applicable" : `${location.terminal_summary.active} / ${location.terminal_summary.total} active`}</td>
                         <td className="px-5 py-4"><Status active={location.is_active} /></td>
                         <td className="whitespace-nowrap px-5 py-4 text-right"><Link href={`/admin/locations/${location.id}`} className="mr-4 font-semibold text-[#356B45] hover:underline">Details</Link><button type="button" onClick={() => setConfirmLocation(location)} className="font-medium text-[#6B756F] hover:text-[#202923]">{location.is_active ? "Deactivate" : "Activate"}</button></td>

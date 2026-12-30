@@ -41,6 +41,7 @@ x-backend-environment: &backend-environment
   GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
   GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
   GMAIL_SENDER_EMAIL: ${GMAIL_SENDER_EMAIL:-}
+  FORECAST_TIMEZONE: ${FORECAST_TIMEZONE:-America/Chicago}
 
 x-backend-service: &backend-service
   build:
@@ -105,6 +106,22 @@ services:
     environment:
       <<: *backend-environment
       IPOSPAYS_FEED_ENABLED: "true"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+  scheduler:
+    image: dejavoo-backend
+    container_name: dejavoo-scheduler
+    restart: unless-stopped
+    working_dir: /var/www/html
+    environment: *backend-environment
+    volumes:
+      - ./backend:/var/www/html
+      - backend_vendor:/var/www/html/vendor
+    command: ["php", "artisan", "schedule:work"]
     depends_on:
       mysql:
         condition: service_healthy

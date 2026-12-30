@@ -41,7 +41,7 @@ class TrailerLoadCommitmentController extends Controller
     private function loadRelations(TrailerLoad $load): TrailerLoad
     {
         return $load->load([
-            'location:id,name,haul_threshold,route_type,dedicated_driver_id',
+            'location:id,name,haul_threshold,route_type,dedicated_driver_id,tracking_mode',
             'createdBy:id,name,email,is_active',
             'committedDriver:id,name,email,is_active',
             'committedBy:id,name,email,is_active',

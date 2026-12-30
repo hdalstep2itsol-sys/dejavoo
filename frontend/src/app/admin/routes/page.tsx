@@ -5,7 +5,7 @@ import { ArrowRight, Route, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAdminRoutes } from "@/dashboards/api";
 import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
-import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
+import { displayLoadUnits, ForecastAwareBadge, ForecastAwareProgress, ForecastLoadSummary } from "@/dashboards/ForecastLoadSummary";
 import { trailerStatusForUnits } from "@/dashboards/trailerStatus";
 import { listDrivers } from "@/locations/api";
 import { requestErrorMessage } from "@/locations/errors";
@@ -61,7 +61,8 @@ export default function AdminRoutesPage() {
   }, [loadData]);
 
   const visibleLoads = useMemo(() => loads.filter((load) => {
-    const status = trailerStatusForUnits(load.operational_units);
+    const units = displayLoadUnits(load);
+    const status = units === null ? null : trailerStatusForUnits(units);
     if (statusFilter === "active" && status !== "filling" && status !== "almost_ready") return false;
     if (statusFilter === "ready" && status !== "ready" && status !== "over") return false;
     if (statusFilter === "ready_only" && status !== "ready") return false;
@@ -94,8 +95,9 @@ export default function AdminRoutesPage() {
       <section className="mt-6 grid gap-4" aria-label="Current routes">
         {loading ? <LoadingSpinner label="Loading routes" className="empty-panel" /> : visibleLoads.length === 0 ? <p className="empty-panel">No active routes match these filters.</p> : visibleLoads.map((load) => (
           <article key={load.id} className="panel p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow">{titleCase(load.location?.route_type ?? "open")} route · Load #{load.id}</p><h2 className="mt-1 text-xl font-semibold">{load.location?.name}</h2><p className="mt-1 text-sm text-[#6B756F]">Started {formatDateTime(load.started_at)}</p></div><OperationalBadge units={load.operational_units} /></div>
-            <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4"><Detail label="Mattresses / threshold" value={`${displayUnits(load.operational_units)} / ${displayUnits(load.location?.haul_threshold ?? "0")}`} /><div><dt className="detail-label">Progress to 70</dt><dd className="mt-1"><LoadProgress units={load.operational_units} /></dd></div><Detail label="Committed driver" value={load.committed_driver ? `${load.committed_driver.name}${load.committed_driver.is_active ? "" : " (Inactive)"}` : "Unclaimed"} /><Detail label="Commitment" value={load.commitment_source ? titleCase(load.commitment_source) : "Available"} /></dl>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow">{titleCase(load.location?.route_type ?? "open")} route · Load #{load.id} · {load.tracking_mode === "forecast" ? "Forecast" : "Live"}</p><h2 className="mt-1 text-xl font-semibold">{load.location?.name}</h2><p className="mt-1 text-sm text-[#6B756F]">Started {formatDateTime(load.started_at)}</p></div><ForecastAwareBadge load={load} /></div>
+            <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4"><Detail label={`${load.tracking_mode === "forecast" ? "Forecast" : "Actual"} mattresses / threshold`} value={`${displayLoadUnits(load) === null ? "Unavailable" : displayUnits(displayLoadUnits(load)!)} / ${displayUnits(load.location?.haul_threshold ?? "0")}`} /><div><dt className="detail-label">Progress to 70</dt><dd className="mt-1"><ForecastAwareProgress load={load} /></dd></div><Detail label="Committed driver" value={load.committed_driver ? `${load.committed_driver.name}${load.committed_driver.is_active ? "" : " (Inactive)"}` : "Unclaimed"} /><Detail label="Commitment" value={load.commitment_source ? titleCase(load.commitment_source) : "Available"} /></dl>
+            <div className="mt-3"><ForecastLoadSummary load={load} /></div>
             <div className="mt-5 flex flex-wrap items-end gap-3 border-t border-[#DDE5DF] pt-5"><label className="filter-label flex-1 sm:flex-none">Assign driver<select value={selected[load.id] ?? ""} onChange={(event) => setSelected((current) => ({ ...current, [load.id]: event.target.value }))} className="field min-w-56"><option value="">No committed driver</option>{drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}</select></label><button type="button" disabled={savingId !== null} onClick={() => saveAssignment(load)} className="primary-button">{savingId === load.id ? "Saving…" : "Save assignment"}</button><Link href={`/admin/locations/${load.location_id}`} className="secondary-button">Location detail <ArrowRight className="size-4" /></Link></div>
           </article>
         ))}

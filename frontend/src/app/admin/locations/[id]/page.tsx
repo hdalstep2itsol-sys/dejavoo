@@ -142,7 +142,7 @@ export default function LocationDetailPage() {
                       Location overview
                     </p>
                     <h1 className="mt-2 text-3xl font-semibold tracking-tight">{location.name}</h1>
-                    <p className="mt-2 text-sm text-[#6B756F]">{location.tracking_mode === "forecast" ? "Forecast (Historical) · Historical observations are separate from live trailer and payment records." : "Live (Dejavoo) · Route, pricing, thresholds and operational configuration."}</p>
+                    <p className="mt-2 text-sm text-[#6B756F]">{location.tracking_mode === "forecast" ? "Forecast (Historical) · Estimated trailer readiness stays separate from live payments and confirmed counts." : "Live (Dejavoo) · Route, pricing, thresholds and operational configuration."}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => setEditing((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-[#DDE5DF] px-4 py-2.5 text-sm font-semibold text-[#356B45] hover:bg-[#F5F7F5]"><Pencil className="size-4" />{editing ? "Close editor" : "Edit location"}</button>
@@ -162,10 +162,10 @@ export default function LocationDetailPage() {
                 </div>
 
                 <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Status / route</dt><dd className="mt-1 font-semibold">{location.is_active ? "Active" : "Inactive"} · {location.tracking_mode === "forecast" ? "Historical only" : location.route_type === "open" ? "Open" : "Dedicated"}</dd></div>
-                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Assigned driver</dt><dd className="mt-1 font-semibold">{location.tracking_mode === "forecast" ? "Not applicable" : location.dedicated_driver ? `${location.dedicated_driver.name}${location.dedicated_driver.is_active ? "" : " (Inactive)"}` : "Not assigned"}</dd></div>
+                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Status / route</dt><dd className="mt-1 font-semibold">{location.is_active ? "Active" : "Inactive"} · {location.route_type === "open" ? "Open" : "Dedicated"}</dd></div>
+                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Assigned driver</dt><dd className="mt-1 font-semibold">{location.dedicated_driver ? `${location.dedicated_driver.name}${location.dedicated_driver.is_active ? "" : " (Inactive)"}` : "Not assigned"}</dd></div>
                   <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Price / mattress</dt><dd className="mt-1 font-semibold">{location.tracking_mode === "forecast" ? "Not applicable" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(location.unit_price))}</dd></div>
-                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">{location.tracking_mode === "forecast" ? "Historical target" : "Warning / haul thresholds"}</dt><dd className="mt-1 font-semibold">{location.tracking_mode === "forecast" ? location.haul_threshold : `${location.early_warning_threshold ?? "Disabled"} / ${location.haul_threshold}`}</dd></div>
+                  <div className="rounded-xl bg-[#F5F7F5] p-4"><dt className="text-xs text-[#6B756F]">Warning / haul thresholds</dt><dd className="mt-1 font-semibold">{location.early_warning_threshold ?? (Number(location.haul_threshold) > 60 ? "60" : "Disabled")} / {location.haul_threshold}</dd></div>
                 </dl>
 
                 {editing && <div className="mt-7 border-t border-[#DDE5DF] pt-6"><h2 className="mb-5 text-lg font-semibold">Edit configuration</h2>
@@ -192,7 +192,7 @@ export default function LocationDetailPage() {
                 </div>}
               </section>
 
-              {location.tracking_mode === "live" && <TrailerLoadPanel location={location} drivers={drivers} />}
+              <TrailerLoadPanel location={location} drivers={drivers} />
 
               {location.tracking_mode === "live" && <TerminalManager
                 locationId={location.id}

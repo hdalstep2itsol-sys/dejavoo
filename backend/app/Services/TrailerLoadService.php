@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\DriverCommitmentSource;
 use App\Enums\LocationRouteType;
-use App\Enums\LocationTrackingMode;
 use App\Enums\TrailerLoadStatus;
 use App\Exceptions\ActiveTrailerLoadExistsException;
 use App\Models\Location;
@@ -23,10 +22,6 @@ class TrailerLoadService
                     ->whereKey($location->getKey())
                     ->lockForUpdate()
                     ->firstOrFail();
-
-                if ($lockedLocation->tracking_mode !== LocationTrackingMode::Live) {
-                    throw new \InvalidArgumentException('Forecast locations cannot have operational trailer loads.');
-                }
 
                 if ($this->activeLoadExists($location)) {
                     throw new ActiveTrailerLoadExistsException;

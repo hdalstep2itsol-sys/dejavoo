@@ -50,16 +50,17 @@ class SendTrailerLoadMilestoneNotification implements ShouldQueue
             try {
                 $units = rtrim(rtrim((string) $record->units_at_trigger, '0'), '.');
                 $haul = rtrim(rtrim((string) $record->haul_threshold, '0'), '.');
-                $notification = $record->milestone === 'early_warning'
+                $isForecast = str_starts_with($record->milestone, 'forecast_');
+                $notification = in_array($record->milestone, ['early_warning', 'forecast_early_warning'], true)
                     ? new TrailerLoadEarlyWarning(
                         $record->trailer_load_id, $record->location_name,
                         $units, (string) $record->milestone_threshold, $haul,
-                        $recipient->name,
+                        $recipient->name, $isForecast,
                     )
                     : new TrailerLoadThresholdReached(
                         $record->trailer_load_id, $record->location_name,
                         $units, $haul,
-                        $recipient->name,
+                        $recipient->name, $isForecast,
                     );
 
                 Notification::sendNow($recipient, $notification);

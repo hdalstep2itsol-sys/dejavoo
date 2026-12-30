@@ -12,6 +12,23 @@ export interface TrailerLoad {
   calculated_units: string;
   manual_adjustment_units: string;
   operational_units: string;
+  tracking_mode: "live" | "forecast";
+  forecast: {
+    kind: "forecast";
+    model: string;
+    status: "estimated" | "insufficient_data";
+    as_of: string;
+    sample_days: number;
+    sample_intervals: number;
+    range_label: string;
+    estimated_units: string | null;
+    lower_units: string | null;
+    upper_units: string | null;
+    fill_percentage: string | null;
+    expected_ready_at: string | null;
+    remaining_hours: string | null;
+  } | null;
+  forecast_variance: string | null;
   operational_status: "active" | "ready";
   progress_percentage: string;
   location?: {
@@ -19,6 +36,7 @@ export interface TrailerLoad {
     name: string;
     route_type: "open" | "dedicated";
     haul_threshold: string;
+    tracking_mode: "live" | "forecast";
   };
   created_by?: {
     id: number;

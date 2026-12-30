@@ -20,6 +20,7 @@ class WarehouseLoadPending extends Notification implements ShouldQueue
         public readonly string $swappedAt,
         public readonly string $driverName = 'Not recorded',
         public readonly string $operationalUnits = '0.00000000',
+        public readonly bool $isForecast = false,
     ) {
         $this->afterCommit();
     }
@@ -45,7 +46,9 @@ class WarehouseLoadPending extends Notification implements ShouldQueue
             ->line("The swapped trailer from {$this->locationName} is ready for warehouse processing.")
             ->line("Swapped at: {$this->swappedAt}")
             ->line("Swapped by: {$this->driverName}")
-            ->line("Estimated operational units: {$this->operationalUnits}")
+            ->line($this->isForecast
+                ? "Forecast estimate at swap (not a confirmed count): {$this->operationalUnits}"
+                : "Estimated operational units: {$this->operationalUnits}")
             ->line("Load ID: {$this->loadId}")
             ->line('Open Spring Back Logistics Hub to enter the actual warehouse count.');
     }

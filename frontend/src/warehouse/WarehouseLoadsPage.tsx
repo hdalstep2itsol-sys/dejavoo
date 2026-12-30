@@ -13,8 +13,8 @@ import type { TrailerLoad } from "@/trailer-loads/types";
 import { confirmWarehouseLoad, getWarehouseDashboard } from "./api";
 import { BrandLogo } from "@/design/BrandLogo";
 import { phaseOneFont } from "@/design/phaseOneFont";
-import { OperationalBadge } from "@/dashboards/LoadProgress";
 import { trailerProgressColors, trailerStatusForUnits } from "@/dashboards/trailerStatus";
+import { displayLoadUnits, ForecastAwareBadge, ForecastLoadSummary } from "@/dashboards/ForecastLoadSummary";
 import "@/design/operations-theme.css";
 
 function formatDateTime(value: string | null): string {
@@ -181,18 +181,20 @@ export function WarehouseLoadsPage() {
             ) : (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {activeLoads.map((load) => {
-                  const fillPercent = Math.min(100, Math.max(0, Number(load.progress_percentage)));
+                  const units = displayLoadUnits(load);
+                  const fillPercent = units === null ? 0 : Math.min(100, Math.max(0, Number(load.tracking_mode === "forecast" ? load.forecast?.fill_percentage : load.progress_percentage)));
 
                   return <article key={load.id} className="panel p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div><p className="eyebrow">Active trailer · Load #{load.id}</p><h3 className="mt-1 text-lg font-semibold">{load.location?.name}</h3></div>
-                      <OperationalBadge units={load.operational_units} />
+                      <ForecastAwareBadge load={load} />
                     </div>
-                    <p className="mt-4 text-2xl font-semibold">{displayUnits(load.operational_units)} <span className="text-sm font-normal text-[#6B756F]">/ {displayUnits(load.location?.haul_threshold ?? "0")} mattresses</span></p>
+                    <p className="mt-4 text-2xl font-semibold">{units === null ? "Unavailable" : displayUnits(units)} <span className="text-sm font-normal text-[#6B756F]">/ {displayUnits(load.location?.haul_threshold ?? "0")} {load.tracking_mode === "forecast" ? "estimated" : "actual"} mattresses</span></p>
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#E8F0E9]" role="progressbar" aria-valuenow={fillPercent} aria-valuemin={0} aria-valuemax={100} aria-label={`${load.location?.name} trailer fill percentage`}>
-                      <div className={`h-full rounded-full ${trailerProgressColors[trailerStatusForUnits(load.operational_units)]}`} style={{ width: `${fillPercent}%` }} />
+                      <div className={`h-full rounded-full ${trailerProgressColors[trailerStatusForUnits(units ?? "0")]}`} style={{ width: `${fillPercent}%` }} />
                     </div>
-                    <p className="mt-2 text-sm text-[#6B756F]">{displayUnits(load.progress_percentage)}% of threshold · {load.location?.route_type === "dedicated" ? "Dedicated route" : "Open route"}</p>
+                    <p className="mt-2 text-sm text-[#6B756F]">{units === null ? "Insufficient history" : `${displayUnits(load.tracking_mode === "forecast" ? load.forecast!.fill_percentage! : load.progress_percentage)}% of threshold`} · {load.location?.route_type === "dedicated" ? "Dedicated route" : "Open route"}</p>
+                    <div className="mt-2"><ForecastLoadSummary load={load} /></div>
                   </article>;
                 })}
               </div>
@@ -210,7 +212,7 @@ export function WarehouseLoadsPage() {
               loads.map((load) => (
                 <article key={load.id} className="panel p-5 sm:p-6">
                   <p className="eyebrow">Pending confirmation · Load #{load.id}</p><h2 className="mt-1 text-xl font-semibold">{load.location?.name}</h2>
-                  <div className="mt-4 rounded-xl bg-[#E8F0E9] p-4"><p className="text-xs font-semibold text-[#356B45]">Estimated operational units</p><p className="mt-1 text-3xl font-semibold text-[#202923]">{displayUnits(load.operational_units)}</p><p className="mt-1 text-xs text-[#6B756F]">Enter the actual unloaded count separately.</p></div>
+                  <div className="mt-4 rounded-xl bg-[#E8F0E9] p-4"><p className="text-xs font-semibold text-[#356B45]">{load.tracking_mode === "forecast" ? "Forecast estimate at swap" : "Estimated operational units"}</p><p className="mt-1 text-3xl font-semibold text-[#202923]">{load.tracking_mode === "forecast" ? load.forecast?.estimated_units ?? "Unavailable" : displayUnits(load.operational_units)}</p><p className="mt-1 text-xs text-[#6B756F]">{load.tracking_mode === "forecast" ? "Historical projection, not a confirmed count. " : ""}Enter the actual unloaded count separately.</p></div>
                   <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                     <LoadDetail
                       label="Driver who swapped"
@@ -229,7 +231,7 @@ export function WarehouseLoadsPage() {
                     />
                     <LoadDetail
                       label="Operational units"
-                      value={displayUnits(load.operational_units)}
+                      value={load.tracking_mode === "forecast" ? load.forecast?.estimated_units ?? "Unavailable" : displayUnits(load.operational_units)}
                     />
                   </dl>
 
@@ -301,11 +303,11 @@ export function WarehouseLoadsPage() {
               <p className="empty-panel mt-4">No recent confirmations.</p>
             ) : (
               <div className="mt-4">
-                <div className="grid gap-3 md:hidden">{recentConfirmed.map((load) => <article key={load.id} className="panel p-4"><h3 className="font-semibold">{load.location?.name}</h3><p className="mt-1 text-xs text-[#6B756F]">Trailer ID: {load.trailer_id ?? "Not recorded"} · Confirmed {formatDateTime(load.warehouse_confirmed_at)}</p><dl className="mt-3 grid grid-cols-3 gap-3 text-sm"><LoadDetail label="Calculated" value={displayUnits(load.calculated_units)} /><LoadDetail label="Actual" value={String(load.warehouse_actual_count ?? "—")} /><LoadDetail label="Variance" value={load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)} /></dl>{load.warehouse_notes && <p className="mt-3 border-t border-[#DDE5DF] pt-3 text-sm text-[#53635A]">{load.warehouse_notes}</p>}</article>)}</div>
+                <div className="grid gap-3 md:hidden">{recentConfirmed.map((load) => <article key={load.id} className="panel p-4"><h3 className="font-semibold">{load.location?.name}{load.tracking_mode === "forecast" ? " (Forecast)" : ""}</h3><p className="mt-1 text-xs text-[#6B756F]">Trailer ID: {load.trailer_id ?? "Not recorded"} · Confirmed {formatDateTime(load.warehouse_confirmed_at)}</p><dl className="mt-3 grid grid-cols-3 gap-3 text-sm"><LoadDetail label={load.tracking_mode === "forecast" ? "Forecast at swap" : "Calculated"} value={load.tracking_mode === "forecast" ? load.forecast?.estimated_units ?? "Unavailable" : displayUnits(load.calculated_units)} /><LoadDetail label="Actual" value={String(load.warehouse_actual_count ?? "—")} /><LoadDetail label={load.tracking_mode === "forecast" ? "Vs forecast" : "Variance"} value={load.tracking_mode === "forecast" ? load.forecast_variance ?? "—" : load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)} /></dl>{load.warehouse_notes && <p className="mt-3 border-t border-[#DDE5DF] pt-3 text-sm text-[#53635A]">{load.warehouse_notes}</p>}</article>)}</div>
                 <div className="panel hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[900px] text-left text-sm">
                   <thead className="bg-[#F8FAF8] text-[#6B756F]"><tr><th className="px-4 py-3 font-medium">Location</th><th className="px-4 py-3 font-medium">Trailer ID</th><th className="px-4 py-3 font-medium">Calculated units</th><th className="px-4 py-3 font-medium">Actual count</th><th className="px-4 py-3 font-medium">Variance</th><th className="px-4 py-3 font-medium">Notes</th><th className="px-4 py-3 font-medium">Confirmed at</th></tr></thead>
-                  <tbody className="divide-y divide-[#DDE5DF]">{recentConfirmed.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{load.trailer_id ?? "Not recorded"}</td><td className="px-4 py-4">{displayUnits(load.calculated_units)}</td><td className="px-4 py-4">{load.warehouse_actual_count}</td><td className="px-4 py-4">{load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</td><td className="max-w-xs whitespace-normal px-4 py-4">{load.warehouse_notes ?? "—"}</td><td className="px-4 py-4">{formatDateTime(load.warehouse_confirmed_at)}</td></tr>)}</tbody>
+                  <tbody className="divide-y divide-[#DDE5DF]">{recentConfirmed.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}{load.tracking_mode === "forecast" ? " (Forecast)" : ""}</td><td className="px-4 py-4">{load.trailer_id ?? "Not recorded"}</td><td className="px-4 py-4">{load.tracking_mode === "forecast" ? `Forecast ${load.forecast?.estimated_units ?? "Unavailable"}` : displayUnits(load.calculated_units)}</td><td className="px-4 py-4">{load.warehouse_actual_count}</td><td className="px-4 py-4">{load.tracking_mode === "forecast" ? load.forecast_variance ?? "—" : load.warehouse_variance === null ? "—" : displayUnits(load.warehouse_variance)}</td><td className="max-w-xs whitespace-normal px-4 py-4">{load.warehouse_notes ?? "—"}</td><td className="px-4 py-4">{formatDateTime(load.warehouse_confirmed_at)}</td></tr>)}</tbody>
                 </table>
                 </div>
               </div>

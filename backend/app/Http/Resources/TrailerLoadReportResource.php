@@ -29,11 +29,14 @@ class TrailerLoadReportResource extends JsonResource
                 ]
                 : null,
             'route_type' => $this->location->route_type->value,
+            'tracking_mode' => $this->location->tracking_mode->value,
             'calculated_units' => $this->calculatedUnits(),
             'manual_adjustment_units' => $this->manualAdjustmentUnits(),
             'operational_units' => $this->operationalUnits(),
             'warehouse_actual_count' => $this->warehouse_actual_count,
             'warehouse_variance' => $this->warehouseVariance(),
+            'forecast_at_swap' => $this->forecast_snapshot['estimated_units'] ?? null,
+            'forecast_variance' => $this->forecastVariance(),
             'warehouse_confirmed_at' => $this->warehouse_confirmed_at?->toIso8601String(),
         ];
     }

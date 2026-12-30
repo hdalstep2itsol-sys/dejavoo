@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DriverCommitmentSource;
+use App\Enums\LocationTrackingMode;
 use App\Enums\TrailerLoadStatus;
 use App\Services\NormalizedTransactionService;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,6 +36,7 @@ class TrailerLoad extends Model
         'early_warning_notified_at',
         'warehouse_notified_at',
         'warehouse_confirmed_notified_at',
+        'forecast_snapshot',
     ];
 
     protected function casts(): array
@@ -51,6 +53,7 @@ class TrailerLoad extends Model
             'early_warning_notified_at' => 'datetime',
             'warehouse_notified_at' => 'datetime',
             'warehouse_confirmed_notified_at' => 'datetime',
+            'forecast_snapshot' => 'array',
         ];
     }
 
@@ -165,11 +168,25 @@ class TrailerLoad extends Model
             return null;
         }
 
+        $this->loadMissing('location');
+        if ($this->location->tracking_mode === LocationTrackingMode::Forecast) {
+            return null;
+        }
+
         return bcsub(
             (string) $this->warehouse_actual_count,
             $this->operationalUnits(),
             NormalizedTransactionService::UNIT_SCALE,
         );
+    }
+
+    public function forecastVariance(): ?string
+    {
+        if ($this->warehouse_actual_count === null || ($this->forecast_snapshot['status'] ?? null) !== 'estimated') {
+            return null;
+        }
+
+        return bcsub((string) $this->warehouse_actual_count, (string) $this->forecast_snapshot['estimated_units'], 2);
     }
 
     public function loadUnitTotals(): static

@@ -150,7 +150,7 @@ class TrailerLoadCommitmentService
     private function loadRelations(TrailerLoad $load): TrailerLoad
     {
         return $load->refresh()->load([
-            'location:id,name,haul_threshold,route_type,dedicated_driver_id',
+            'location:id,name,haul_threshold,route_type,dedicated_driver_id,tracking_mode',
             'location.dedicatedDriver:id,name,email,is_active',
             'createdBy:id,name,email,is_active',
             'committedDriver:id,name,email,is_active',

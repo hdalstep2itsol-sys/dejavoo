@@ -17,11 +17,14 @@ export interface TrailerLoadReportRow {
   swapped_at: string | null;
   driver: { id: number; name: string; is_active: boolean } | null;
   route_type: "open" | "dedicated";
+  tracking_mode: "live" | "forecast";
   calculated_units: string;
   manual_adjustment_units: string;
   operational_units: string;
   warehouse_actual_count: number | null;
   warehouse_variance: string | null;
+  forecast_at_swap: string | null;
+  forecast_variance: string | null;
   warehouse_confirmed_at: string | null;
 }
 

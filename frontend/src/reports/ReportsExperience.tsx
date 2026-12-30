@@ -20,9 +20,9 @@ const tabs: Array<{ id: Tab; label: string }> = [
 ];
 const initial: OperationsFilters = { reportType: "transactions", period: "month", month: "", startDate: "", endDate: "", locationId: "", groupBy: "day", search: "" };
 const previewColumns: Record<"loads" | "adjustments" | "warehouse", number[]> = {
-  loads: [0, 1, 14, 3, 4, 13, 9, 10, 11, 2],
+  loads: [0, 1, 14, 3, 4, 13, 9, 10, 16, 17, 11, 2],
   adjustments: [0, 1, 2, 3, 4, 5],
-  warehouse: [0, 1, 9, 5, 6, 7, 8],
+  warehouse: [0, 1, 9, 5, 6, 11, 12, 7, 8],
 };
 
 export default function ReportsExperience() {

@@ -20,6 +20,7 @@ class WarehouseCountConfirmed extends Notification implements ShouldQueue
         public readonly int $actualUnits,
         public readonly string $variance,
         public readonly string $confirmedAt,
+        public readonly bool $isForecast = false,
     ) {
         $this->afterCommit();
     }
@@ -42,9 +43,11 @@ class WarehouseCountConfirmed extends Notification implements ShouldQueue
             ->greeting('Warehouse count confirmed')
             ->line("Location: {$this->locationName}")
             ->line("Load ID: {$this->loadId}")
-            ->line("Estimated operational units: {$this->estimatedUnits}")
+            ->line($this->isForecast
+                ? "Forecast estimate at swap (not a confirmed count): {$this->estimatedUnits}"
+                : "Estimated operational units: {$this->estimatedUnits}")
             ->line("Warehouse actual count: {$this->actualUnits}")
-            ->line("Variance: {$this->variance}")
+            ->line($this->isForecast ? "Actual minus forecast estimate: {$this->variance}" : "Variance: {$this->variance}")
             ->line("Confirmed at: {$this->confirmedAt}");
     }
 }

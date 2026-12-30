@@ -109,7 +109,7 @@ export function LocationForm({
         </label>
       </div>
 
-      {form.tracking_mode === "live" && <label className="grid gap-2 text-sm font-semibold text-[#202923]">
+      <label className="grid gap-2 text-sm font-semibold text-[#202923]">
         Early warning units (optional)
         <input
           type="number"
@@ -125,10 +125,10 @@ export function LocationForm({
           className="rounded-xl border border-[#DDE5DF] bg-white px-4 py-3 font-normal outline-none focus:border-[#356B45] focus:ring-3 focus:ring-[#E8F0E9]"
         />
         <FieldError message={errors.early_warning_threshold?.[0]} />
-        <span className="text-xs font-normal text-[#6B756F]">Leave blank until an early warning threshold is approved.</span>
-      </label>}
+        <span className="text-xs font-normal text-[#6B756F]">A blank value uses the existing 60-mattress warning when the haul threshold is above 60.</span>
+      </label>
 
-      {form.tracking_mode === "live" && <label className="grid gap-2 text-sm font-semibold text-[#202923]">
+      <label className="grid gap-2 text-sm font-semibold text-[#202923]">
         Route type
         <select
           value={form.route_type}
@@ -140,9 +140,9 @@ export function LocationForm({
           <option value="dedicated">Dedicated</option>
         </select>
         <FieldError message={errors.route_type?.[0]} />
-      </label>}
+      </label>
 
-      {form.tracking_mode === "live" && form.route_type === "dedicated" && (
+      {form.route_type === "dedicated" && (
         <label className="grid gap-2 text-sm font-semibold text-[#202923]">
           Dedicated driver
           <select

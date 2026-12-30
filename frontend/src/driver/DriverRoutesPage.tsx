@@ -9,8 +9,8 @@ import { FeedbackToast } from "@/design/FeedbackToast";
 import { useAuth } from "@/auth/AuthProvider";
 import { requestErrorMessage } from "@/locations/errors";
 import { displayUnits, formatDateTime, titleCase } from "@/dashboards/format";
-import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
 import { trailerStatusForUnits, trailerStatusLabel } from "@/dashboards/trailerStatus";
+import { displayLoadUnits, ForecastAwareBadge, ForecastAwareProgress, ForecastLoadSummary } from "@/dashboards/ForecastLoadSummary";
 import type { TrailerLoad } from "@/trailer-loads/types";
 import { claimDriverRoute, listDriverRoutes, swapDriverTrailer, unclaimDriverRoute } from "./api";
 import { BrandLogo } from "@/design/BrandLogo";
@@ -182,7 +182,7 @@ export function DriverRoutesPage() {
           <section className="mt-7 grid gap-4 sm:grid-cols-3">
             <SummaryCard label="My Active Routes" count={summary.my_active_routes} loading={loading} />
             <SummaryCard label="Open Routes" count={summary.open_routes} loading={loading} />
-            <SummaryCard label="Ready / Over Loads" count={myRoutes.filter((load) => ["ready", "over"].includes(trailerStatusForUnits(load.operational_units))).length} loading={loading} />
+            <SummaryCard label="Ready / Over Loads (including forecasts)" count={myRoutes.filter((load) => { const units = displayLoadUnits(load); return units !== null && ["ready", "over"].includes(trailerStatusForUnits(units)); }).length} loading={loading} />
           </section>
 
           <RouteSection id="my-routes" title="My Routes" loading={loading} empty="No routes are committed to you.">
@@ -240,11 +240,11 @@ export function DriverRoutesPage() {
               <p className="empty-panel mt-4">No completed trailer swaps yet.</p>
             ) : (
               <div className="mt-4">
-                <div className="grid gap-3 md:hidden">{history.map((load) => <article key={load.id} className="panel p-4"><h3 className="font-semibold">{load.location?.name}</h3><p className="mt-1 text-xs text-[#6B756F]">Swapped {formatDateTime(load.swapped_at)}</p><dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><RouteDetail label="Mattresses" value={displayUnits(load.operational_units)} /><RouteDetail label="Warehouse" value={titleCase(load.status)} /><RouteDetail label="Actual count" value={String(load.warehouse_actual_count ?? "Pending")} /></dl></article>)}</div>
+                <div className="grid gap-3 md:hidden">{history.map((load) => <article key={load.id} className="panel p-4"><h3 className="font-semibold">{load.location?.name}</h3><p className="mt-1 text-xs text-[#6B756F]">Swapped {formatDateTime(load.swapped_at)}</p><dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><RouteDetail label={load.tracking_mode === "forecast" ? "Forecast at swap" : "Mattresses"} value={displayLoadUnits(load) === null ? "Unavailable" : displayUnits(displayLoadUnits(load)!)} /><RouteDetail label="Warehouse" value={titleCase(load.status)} /><RouteDetail label="Actual count" value={String(load.warehouse_actual_count ?? "Pending")} /></dl></article>)}</div>
                 <div className="panel hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="bg-[#F8FAF8] text-[#6B756F]"><tr>{["Location", "Swapped", "Operational units", "Warehouse status", "Actual count"].map((heading) => <th key={heading} className="px-4 py-3 font-medium">{heading}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-[#DDE5DF]">{history.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}</td><td className="px-4 py-4">{formatDateTime(load.swapped_at)}</td><td className="px-4 py-4">{displayUnits(load.operational_units)}</td><td className="px-4 py-4">{titleCase(load.status)}</td><td className="px-4 py-4">{load.warehouse_actual_count ?? "Pending"}</td></tr>)}</tbody>
+                  <tbody className="divide-y divide-[#DDE5DF]">{history.map((load) => <tr key={load.id}><td className="px-4 py-4 font-semibold">{load.location?.name}{load.tracking_mode === "forecast" ? " (Forecast)" : ""}</td><td className="px-4 py-4">{formatDateTime(load.swapped_at)}</td><td className="px-4 py-4">{displayLoadUnits(load) === null ? "Unavailable" : displayUnits(displayLoadUnits(load)!)}</td><td className="px-4 py-4">{titleCase(load.status)}</td><td className="px-4 py-4">{load.warehouse_actual_count ?? "Pending"}</td></tr>)}</tbody>
                 </table>
                 </div>
               </div>
@@ -299,18 +299,19 @@ function RouteCard({
       <p className="eyebrow">{load.location?.route_type === "dedicated" ? "Dedicated route" : "Open route"} · Load #{load.id}</p>
       <h3 className="mt-1 text-xl font-semibold">{load.location?.name}</h3>
       <div className="mt-3 flex flex-wrap items-center gap-4">
-        <OperationalBadge units={load.operational_units} />
-        <LoadProgress units={load.operational_units} />
+        <ForecastAwareBadge load={load} />
+        <ForecastAwareProgress load={load} />
       </div>
       <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-[#DDE5DF] pt-4 text-sm">
         <RouteDetail label="Route type" value={load.location?.route_type === "dedicated" ? "Dedicated" : "Open"} />
-        <RouteDetail label="Load status" value={trailerStatusLabel(trailerStatusForUnits(load.operational_units))} />
+        <RouteDetail label="Load status" value={displayLoadUnits(load) === null ? "Forecast unavailable" : `${load.tracking_mode === "forecast" ? "Forecast " : ""}${trailerStatusLabel(trailerStatusForUnits(displayLoadUnits(load)!))}`} />
         <RouteDetail label="Started" value={formatDateTime(load.started_at)} />
-        <RouteDetail label="Operational units" value={displayUnits(load.operational_units)} />
-        <RouteDetail label="Calculated units" value={displayUnits(load.calculated_units)} />
+        <RouteDetail label={load.tracking_mode === "forecast" ? "Forecast units" : "Operational units"} value={displayLoadUnits(load) === null ? "Insufficient history" : displayUnits(displayLoadUnits(load)!)} />
+        {load.tracking_mode === "live" && <RouteDetail label="Calculated units" value={displayUnits(load.calculated_units)} />}
         <RouteDetail label="Threshold" value={load.location?.haul_threshold ?? "Not available"} />
         <RouteDetail label="Committed driver" value={load.committed_driver?.name ?? "Unclaimed"} />
       </dl>
+      <div className="mt-3"><ForecastLoadSummary load={load} /></div>
       {children}
     </article>
   );

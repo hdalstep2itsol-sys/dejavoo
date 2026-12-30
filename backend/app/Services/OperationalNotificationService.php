@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\LocationRouteType;
+use App\Enums\LocationTrackingMode;
 use App\Enums\TrailerLoadStatus;
 use App\Enums\UserRole;
 use App\Jobs\SendTrailerLoadMilestoneNotification;
@@ -47,6 +48,36 @@ class OperationalNotificationService
             $load->update(['threshold_notified_at' => now()]);
             $this->recordMilestone($load, 'ready', $units, $haul);
         }
+    }
+
+    /** @param array<string, mixed> $projection */
+    public function notifyForecastThresholds(TrailerLoad $load, array $projection): void
+    {
+        if (($projection['status'] ?? null) !== 'estimated' || $projection['estimated_units'] === null) {
+            return;
+        }
+
+        DB::transaction(function () use ($load, $projection): void {
+            $locked = TrailerLoad::query()->with('location')
+                ->whereKey($load->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status !== TrailerLoadStatus::Active
+                || $locked->location->tracking_mode !== LocationTrackingMode::Forecast) {
+                return;
+            }
+
+            $units = (string) $projection['estimated_units'];
+            $haul = (string) $locked->location->haul_threshold;
+            $warning = $locked->location->early_warning_threshold;
+            if ($warning === null && bccomp($haul, '60', 2) > 0) {
+                $warning = '60.00';
+            }
+            if ($warning !== null && bccomp($units, (string) $warning, 2) >= 0) {
+                $this->recordMilestone($locked, 'forecast_early_warning', $units, (string) $warning);
+            }
+            if (bccomp($units, $haul, 2) >= 0) {
+                $this->recordMilestone($locked, 'forecast_ready', $units, $haul);
+            }
+        }, 3);
     }
 
     private function recordMilestone(TrailerLoad $load, string $milestone, string $units, string $milestoneThreshold): void
@@ -100,15 +131,18 @@ class OperationalNotificationService
 
     public function notifyWarehousePending(TrailerLoad $load): void
     {
-        $load->loadMissing('location:id,name', 'committedDriver:id,name');
+        $load->loadMissing('location:id,name,tracking_mode', 'committedDriver:id,name');
         if ($load->status !== TrailerLoadStatus::PendingWarehouseCount || $load->warehouse_notified_at !== null) {
             return;
         }
         $load->update(['warehouse_notified_at' => now()]);
+        $isForecast = $load->location->tracking_mode === LocationTrackingMode::Forecast;
         $notification = new WarehouseLoadPending(
             $load->getKey(), $load->location->name,
             $load->swapped_at?->toIso8601String() ?? now()->toIso8601String(),
-            $load->committedDriver?->name ?? 'Unassigned', $load->operationalUnits(),
+            $load->committedDriver?->name ?? 'Unassigned',
+            $isForecast ? ($load->forecast_snapshot['estimated_units'] ?? 'Unavailable') : $load->operationalUnits(),
+            $isForecast,
         );
         DB::afterCommit(fn () => Notification::send(
             $this->activeUsers([UserRole::WarehouseStaff, UserRole::OwnerAdmin]), $notification,
@@ -117,15 +151,18 @@ class OperationalNotificationService
 
     public function notifyWarehouseConfirmed(TrailerLoad $load): void
     {
-        $load->loadMissing('location:id,name');
+        $load->loadMissing('location:id,name,tracking_mode');
         if ($load->status !== TrailerLoadStatus::Completed || $load->warehouse_confirmed_notified_at !== null) {
             return;
         }
         $load->update(['warehouse_confirmed_notified_at' => now()]);
+        $isForecast = $load->location->tracking_mode === LocationTrackingMode::Forecast;
         $notification = new WarehouseCountConfirmed(
-            $load->getKey(), $load->location->name, $load->operationalUnits(),
-            (int) $load->warehouse_actual_count, (string) $load->warehouseVariance(),
-            $load->warehouse_confirmed_at->toIso8601String(),
+            $load->getKey(), $load->location->name,
+            $isForecast ? ($load->forecast_snapshot['estimated_units'] ?? 'Unavailable') : $load->operationalUnits(),
+            (int) $load->warehouse_actual_count,
+            $isForecast ? ($load->forecastVariance() ?? 'Unavailable') : (string) $load->warehouseVariance(),
+            $load->warehouse_confirmed_at->toIso8601String(), $isForecast,
         );
         DB::afterCommit(fn () => Notification::send($this->activeUsers([UserRole::OwnerAdmin]), $notification));
     }

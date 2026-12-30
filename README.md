@@ -88,7 +88,7 @@ The system receives transactions through:
 
 ### Trailer Tracking
 
-Every location has an active trailer.
+An Owner/Admin initializes each location's active trailer with its actual start time.
 
 - At 60 mattress units, the trailer is approaching collection.
 - At 70 units, it is ready for collection.
@@ -96,6 +96,10 @@ Every location has an active trailer.
 - Counts are not forcibly capped.
 - A driver swap closes the current load and starts a new load from zero.
 - Old trailer records remain available in Load History.
+
+### Historical Forecast Locations
+
+East Center, Harding, and Omohundro use imported `forecast_observations` instead of POS transactions. Forecast counts, ranges, readiness dates, and 60/70 alerts are estimates, never confirmed mattress counts. The scheduler evaluates active forecast loads every 15 minutes; dashboard data refreshes every minute. Swapping stores the estimate at swap time while a replacement load starts at zero; warehouse staff still record the separate physical count. The estimate requires at least 12 valid collection intervals spanning 90 days. Date-only observations use `FORECAST_TIMEZONE` (default `America/Chicago`). Run `docker compose exec -T backend php artisan forecast:backtest` for a read-only rolling historical check. The scheduler runs as the `scheduler` Compose service and needs the existing queue worker for email delivery.
 
 ### User Roles
 

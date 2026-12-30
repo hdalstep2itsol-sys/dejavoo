@@ -9,6 +9,7 @@ import type { AdminDashboardData } from "@/dashboards/types";
 import { PhaseOneIcon, type PhaseOneIconName } from "@/design/PhaseOneIcon";
 import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { requestErrorMessage } from "@/locations/errors";
+import { displayLoadUnits, ForecastLoadSummary } from "@/dashboards/ForecastLoadSummary";
 
 const emptyDashboard: AdminDashboardData = {
   summary: { active_locations: 0, ready_loads: 0, awaiting_warehouse_count: 0, open_unclaimed_active_loads: 0 },
@@ -61,9 +62,9 @@ export default function AdminPage() {
 
   const cards: Array<{ label: string; count: number; href: string; icon: PhaseOneIconName; tone: string }> = [
     { label: "Active Locations", count: dashboard.summary.active_locations, href: "#active-locations", icon: "locations", tone: "bg-[#E8F0E9] text-[#356B45]" },
-    { label: "Ready Loads", count: dashboard.locations.filter((location) => {
-      const units = location.active_load?.operational_units;
-      return units !== undefined && ["ready", "over"].includes(trailerStatusForUnits(units));
+    { label: "Ready Loads (includes forecasts)", count: dashboard.locations.filter((location) => {
+      const units = location.active_load ? displayLoadUnits(location.active_load) : null;
+      return units !== null && ["ready", "over"].includes(trailerStatusForUnits(units));
     }).length, href: "/admin/routes?status=ready", icon: "truck", tone: "bg-[#E8F0E9] text-[#356B45]" },
     { label: "Awaiting Warehouse Count", count: dashboard.summary.awaiting_warehouse_count, href: "/admin/warehouse-pending", icon: "warehouse", tone: "bg-[#FFF4DC] text-[#D97706]" },
     { label: "Open / Unclaimed Active Loads", count: dashboard.summary.open_unclaimed_active_loads, href: "/admin/routes?assignment=unclaimed", icon: "routes", tone: "bg-[#EDF1F5] text-[#557089]" },
@@ -100,7 +101,7 @@ export default function AdminPage() {
 
         <section id="active-locations" className="mt-10 scroll-mt-24">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#356B45]">Location readiness</p><h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">Active trailers &amp; loads</h2><p className="mt-1 text-sm text-[#6B756F]">Actual operational counts stay visible even when a trailer is over ready level.</p></div>
+            <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#356B45]">Location readiness</p><h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">Active trailers &amp; loads</h2><p className="mt-1 text-sm text-[#6B756F]">Live counts are actual; Forecast counts are estimates based on history.</p></div>
             <Link href="/admin/locations" className="inline-flex items-center gap-2 text-sm font-semibold text-[#356B45] hover:underline">View all locations <PhaseOneIcon name="arrow" className="size-4" /></Link>
           </div>
 
@@ -113,19 +114,21 @@ export default function AdminPage() {
               {dashboard.locations.map((location) => {
                 const load = location.active_load;
                 const driver = load?.committed_driver ?? location.dedicated_driver;
-                const status = load ? trailerStatusForUnits(load.operational_units) : null;
+                const units = load ? displayLoadUnits(load) : null;
+                const status = units !== null ? trailerStatusForUnits(units) : null;
                 const colors = status ? readinessColors[status] : null;
                 return (
                   <article key={location.id} className="flex min-w-0 flex-col rounded-2xl border border-[#DDE5DF] bg-white p-5 shadow-[0_4px_20px_rgba(25,45,37,0.035)] sm:p-6">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0"><p className="text-xs font-medium uppercase tracking-[0.13em] text-[#6B756F]">{titleCase(location.route_type)} route</p><h3 className="mt-1 truncate text-lg font-semibold text-[#202923]" title={location.name}>{location.name}</h3></div>
-                      <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${colors?.badge ?? "bg-[#EEF2EF] text-[#53635A]"}`}>{status ? trailerStatusLabel(status) : "No active load"}</span>
+                      <div className="min-w-0"><p className="text-xs font-medium uppercase tracking-[0.13em] text-[#6B756F]">{titleCase(location.route_type)} route · {location.tracking_mode === "forecast" ? "Forecast" : "Live"}</p><h3 className="mt-1 truncate text-lg font-semibold text-[#202923]" title={location.name}>{location.name}</h3></div>
+                      <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${colors?.badge ?? "bg-[#EEF2EF] text-[#53635A]"}`}>{status ? `${location.tracking_mode === "forecast" ? "Forecast " : ""}${trailerStatusLabel(status)}` : load ? "Forecast unavailable" : "No active load"}</span>
                     </div>
-                    <div className="mt-7 flex items-end gap-2"><p className="text-4xl font-semibold leading-none tracking-tight">{load ? displayUnits(load.operational_units) : "—"}</p><p className="pb-1 text-sm text-[#6B756F]">/ {displayUnits(location.haul_threshold)} mattresses</p></div>
-                    <div className="mt-5" aria-label={load ? `Progress: ${Math.round(trailerVisualProgress(load.operational_units))}%` : "No active load progress"}>
-                      <div className="h-2.5 overflow-hidden rounded-full bg-[#E8F0E9]"><div className={`h-full rounded-full transition-[width] duration-500 ${colors?.bar ?? "bg-[#82958A]"}`} style={{ width: `${load ? trailerVisualProgress(load.operational_units) : 0}%` }} /></div>
+                    <div className="mt-7 flex items-end gap-2"><p className="text-4xl font-semibold leading-none tracking-tight">{units !== null ? displayUnits(units) : "—"}</p><p className="pb-1 text-sm text-[#6B756F]">/ {displayUnits(location.haul_threshold)} {location.tracking_mode === "forecast" ? "estimated" : "actual"} mattresses</p></div>
+                    <div className="mt-5" aria-label={units !== null ? `${location.tracking_mode === "forecast" ? "Forecast" : "Actual"} progress: ${Math.round(trailerVisualProgress(units))}%` : "No available load progress"}>
+                      <div className="h-2.5 overflow-hidden rounded-full bg-[#E8F0E9]"><div className={`h-full rounded-full transition-[width] duration-500 ${colors?.bar ?? "bg-[#82958A]"}`} style={{ width: `${units !== null ? trailerVisualProgress(units) : 0}%` }} /></div>
                       <div className="mt-2 flex justify-between text-xs text-[#6B756F]"><span>Filling</span><span>70 ready</span></div>
                     </div>
+                    {load && <div className="mt-3"><ForecastLoadSummary load={load} /></div>}
                     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#DDE5DF] pt-4 text-sm"><span className="min-w-0 truncate text-[#6B756F]">Driver: <span className="font-medium text-[#202923]">{driver ? `${driver.name}${driver.is_active ? "" : " (Inactive)"}` : "Unclaimed"}</span></span><Link href={`/admin/locations/${location.id}`} className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-[#356B45] hover:underline">View details <PhaseOneIcon name="arrow" className="size-4" /></Link></div>
                   </article>
                 );

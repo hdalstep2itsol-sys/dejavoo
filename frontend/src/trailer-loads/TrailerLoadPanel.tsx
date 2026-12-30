@@ -16,8 +16,8 @@ import { LoadingSpinner } from "@/design/LoadingSpinner";
 import { FeedbackToast, FieldError } from "@/design/FeedbackToast";
 import { LoadTransactions } from "@/transactions/LoadTransactions";
 import { ManualAdjustments } from "@/adjustments/ManualAdjustments";
-import { LoadProgress, OperationalBadge } from "@/dashboards/LoadProgress";
-import { trailerStatusForUnits, trailerStatusLabel, trailerVisualProgress } from "@/dashboards/trailerStatus";
+import { trailerStatusForUnits, trailerVisualProgress } from "@/dashboards/trailerStatus";
+import { displayLoadUnits, ForecastAwareBadge, ForecastAwareProgress, ForecastLoadSummary } from "@/dashboards/ForecastLoadSummary";
 
 const statusLabels: Record<TrailerLoadStatus, string> = {
   active: "Active",
@@ -68,7 +68,8 @@ export function TrailerLoadPanel({
   const [transactionLoadId, setTransactionLoadId] = useState<number | null>(null);
   const [alertLoadId, setAlertLoadId] = useState<number | null>(null);
   const selectedAlertLoad = history.find((loadCycle) => loadCycle.id === alertLoadId);
-  const readiness = currentLoad ? trailerStatusForUnits(currentLoad.operational_units) : null;
+  const currentUnits = currentLoad ? displayLoadUnits(currentLoad) : null;
+  const readiness = currentUnits === null ? null : trailerStatusForUnits(currentUnits);
   const readinessStyle = readiness ? {
     filling: { badge: "bg-[#EEF2EF] text-[#53635A]", bar: "bg-[#82958A]" },
     almost_ready: { badge: "bg-[#FFF4DC] text-[#9A5D09]", bar: "bg-[#D97706]" },
@@ -213,26 +214,27 @@ export function TrailerLoadPanel({
       ) : currentLoad ? (
         <div>
           <div className="mt-5 rounded-2xl border border-[#DDE5DF] bg-[#F8FAF8] p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-[#6B756F]">Actual operational count · Load #{currentLoad.id}</p><p className="mt-2 text-4xl font-semibold tracking-tight text-[#202923]">{displayUnits(currentLoad.operational_units)} <span className="text-base font-medium text-[#6B756F]">mattresses</span></p></div><span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${readinessStyle?.badge}`}>{readiness ? trailerStatusLabel(readiness) : "Filling"}</span></div>
-            <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-[#E8F0E9]"><div className={`h-full rounded-full ${readinessStyle?.bar}`} style={{ width: `${trailerVisualProgress(currentLoad.operational_units)}%` }} /></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-[#6B756F]">{location.tracking_mode === "forecast" ? "Forecast estimate" : "Actual operational count"} · Load #{currentLoad.id}</p><p className="mt-2 text-4xl font-semibold tracking-tight text-[#202923]">{currentUnits === null ? "Unavailable" : displayUnits(currentUnits)} <span className="text-base font-medium text-[#6B756F]">mattresses</span></p></div><ForecastAwareBadge load={currentLoad} /></div>
+            <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-[#E8F0E9]"><div className={`h-full rounded-full ${readinessStyle?.bar}`} style={{ width: `${currentUnits === null ? 0 : trailerVisualProgress(currentUnits)}%` }} /></div>
+            <div className="mt-3"><ForecastLoadSummary load={currentLoad} /></div>
             <div className="mt-2 flex justify-between text-xs text-[#6B756F]"><span>Started {formatDateTime(currentLoad.started_at)}</span><span>70 ready · {displayUnits(location.haul_threshold)} configured haul threshold</span></div>
           </div>
         <dl className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <LoadDetail label="Status" value={statusLabels[currentLoad.status]} />
           <LoadDetail label="Started" value={formatDateTime(currentLoad.started_at)} />
           <LoadDetail label="Location" value={location.name} />
-          <LoadDetail label="Calculated units" value={displayUnits(currentLoad.calculated_units)} />
-          <LoadDetail
+          {location.tracking_mode === "live" && <LoadDetail label="Calculated units" value={displayUnits(currentLoad.calculated_units)} />}
+          {location.tracking_mode === "live" && <LoadDetail
             label="Manual adjustments"
             value={displayUnits(currentLoad.manual_adjustment_units)}
-          />
-          <LoadDetail label="Operational units" value={displayUnits(currentLoad.operational_units)} />
+          />}
+          <LoadDetail label={location.tracking_mode === "forecast" ? "Forecast units" : "Operational units"} value={currentUnits === null ? "Insufficient history" : displayUnits(currentUnits)} />
           <LoadDetail label="Threshold" value={location.haul_threshold} />
           <div>
             <dt className="text-sm text-slate-400">Readiness</dt>
             <dd className="mt-1 flex flex-wrap items-center gap-3">
-              <OperationalBadge units={currentLoad.operational_units} />
-              <LoadProgress units={currentLoad.operational_units} />
+              <ForecastAwareBadge load={currentLoad} />
+              <ForecastAwareProgress load={currentLoad} />
             </dd>
           </div>
           <LoadDetail
@@ -351,7 +353,7 @@ export function TrailerLoadPanel({
         </form>
       )}
 
-      {!loading && currentLoad && (
+      {!loading && currentLoad && location.tracking_mode === "live" && (
         <div className="mt-5 flex flex-wrap gap-3">
           <a href="#manual-adjustments" className="rounded-xl bg-[#356B45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#285638]">Add adjustment</a>
           <button type="button" onClick={() => setTransactionLoadId(currentLoad.id)} className="rounded-xl border border-[#DDE5DF] px-4 py-2.5 text-sm font-semibold text-[#356B45] hover:bg-[#F5F7F5]">View current load activity</button>
@@ -361,7 +363,7 @@ export function TrailerLoadPanel({
       <FeedbackToast message={error} />
       <FeedbackToast message={success} tone="success" />
 
-      {!loading && currentLoad && (
+      {!loading && currentLoad && location.tracking_mode === "live" && (
         <div id="manual-adjustments" className="scroll-mt-24">
           <ManualAdjustments key={`current-adjustments-${currentLoad.id}`} locationId={location.id} loadId={currentLoad.id} onChanged={load} />
         </div>
@@ -396,9 +398,9 @@ export function TrailerLoadPanel({
                   <tr key={loadCycle.id}>
                     <td className="px-3 py-3">{statusLabels[loadCycle.status]}</td>
                     <td className="px-3 py-3">{formatDateTime(loadCycle.started_at)}</td>
-                    <td className="px-3 py-3">{displayUnits(loadCycle.calculated_units)}</td>
-                    <td className="px-3 py-3">{displayUnits(loadCycle.manual_adjustment_units)}</td>
-                    <td className="px-3 py-3">{displayUnits(loadCycle.operational_units)}</td>
+                    <td className="px-3 py-3">{location.tracking_mode === "forecast" ? "Not applicable" : displayUnits(loadCycle.calculated_units)}</td>
+                    <td className="px-3 py-3">{location.tracking_mode === "forecast" ? "Not applicable" : displayUnits(loadCycle.manual_adjustment_units)}</td>
+                    <td className="px-3 py-3">{location.tracking_mode === "forecast" ? loadCycle.forecast?.estimated_units ? `Forecast ${displayUnits(loadCycle.forecast.estimated_units)}` : "Forecast unavailable" : displayUnits(loadCycle.operational_units)}</td>
                     <td className="px-3 py-3">
                       {loadCycle.swapped_at ? formatDateTime(loadCycle.swapped_at) : "Not available"}
                     </td>
@@ -418,13 +420,13 @@ export function TrailerLoadPanel({
                       {loadCycle.warehouse_notes ?? "Not available"}
                     </td>
                     <td className="px-3 py-3">
-                      <button
+                      {location.tracking_mode === "live" ? <button
                         type="button"
                         onClick={() => setTransactionLoadId(loadCycle.id)}
                         className="font-semibold text-cyan-300"
                       >
                         View
-                      </button>
+                      </button> : "Not applicable"}
                     </td>
                     <td className="px-3 py-3">
                       <button type="button" onClick={() => setAlertLoadId(loadCycle.id)} className="font-semibold text-cyan-300">
@@ -463,15 +465,15 @@ export function TrailerLoadPanel({
 function LoadAlertHistory({ load, location }: { load: TrailerLoad; location: Location }) {
   return (
     <div className="mt-6 rounded-xl border border-[#DDE5DF] bg-[#F8FAF8] p-4 sm:p-5">
-      <h2 className="font-semibold">Driver email alerts · Load #{load.id}</h2>
-      <p className="mt-1 text-sm text-[#6B756F]">Warning: {location.early_warning_threshold ?? "disabled"} mattresses · Ready: {location.haul_threshold} mattresses. Delivery details appear when triggered.</p>
+      <h2 className="font-semibold">{location.tracking_mode === "forecast" ? "Forecast email alerts" : "Driver email alerts"} · Load #{load.id}</h2>
+      <p className="mt-1 text-sm text-[#6B756F]">{location.tracking_mode === "forecast" ? "Estimated thresholds, not confirmed counts." : "Actual unit thresholds."} Warning: {location.early_warning_threshold ?? (Number(location.haul_threshold) > 60 ? "60" : "disabled")} mattresses · Ready: {location.haul_threshold} mattresses. Delivery details appear when triggered.</p>
       {(load.milestone_notifications?.length ?? 0) === 0 ? (
         <p className="mt-3 text-sm text-[#6B756F]">No milestone alerts have been triggered for this load.</p>
       ) : (
         <ul className="mt-3 space-y-2 text-sm">
           {load.milestone_notifications?.map((alert) => (
             <li key={alert.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-[#DDE5DF] bg-white p-3">
-              <span>{alert.milestone === "early_warning" ? `${displayUnits(alert.milestone_threshold)}-unit warning` : "Ready for pickup"} · {alert.recipient ? `${alert.recipient.name} (${alert.recipient.email})` : "No eligible driver — Admin review needed"}</span>
+              <span>{alert.milestone.startsWith("forecast_") ? "Forecast " : ""}{alert.milestone.endsWith("early_warning") ? `${displayUnits(alert.milestone_threshold)}-unit warning` : "Ready for pickup"} · {alert.recipient ? `${alert.recipient.name} (${alert.recipient.email})` : "No eligible driver — Admin review needed"}</span>
               <span className={alert.status === "failed" ? "font-semibold text-[#A63F3F]" : alert.status === "pending" ? "font-semibold text-[#9A5D09]" : "font-semibold text-[#356B45]"}>
                 {alert.status === "sent" ? `Sent ${alert.sent_at ? formatDateTime(alert.sent_at) : "time unavailable"}` : alert.status === "failed" ? "Failed delivery" : "Pending delivery"}
               </span>

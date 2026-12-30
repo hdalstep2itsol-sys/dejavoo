@@ -20,6 +20,7 @@ class TrailerLoadThresholdReached extends Notification implements ShouldQueue
         public readonly string $operationalUnits,
         public readonly string $haulThreshold,
         public readonly string $driverName = 'Unclaimed open route',
+        public readonly bool $isForecast = false,
     ) {
         $this->afterCommit();
     }
@@ -40,9 +41,11 @@ class TrailerLoadThresholdReached extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("Trailer Ready for Pickup — {$this->locationName}")
+            ->subject(($this->isForecast ? 'Forecast: ' : '')."Trailer Ready for Pickup — {$this->locationName}")
             ->greeting($notifiable instanceof User ? "Hello {$notifiable->name}," : 'Hello,')
-            ->line("The trailer at {$this->locationName} has reached {$this->operationalUnits} mattresses and is now ready for pickup.")
+            ->line($this->isForecast
+                ? "Historical-data estimate: the trailer at {$this->locationName} may be near {$this->operationalUnits} mattresses and ready for pickup. Verify the physical count; this is not confirmed."
+                : "The trailer at {$this->locationName} has reached {$this->operationalUnits} mattresses and is now ready for pickup.")
             ->line('Please arrange the trailer swap as appropriate.')
             ->salutation('Spring Back Logistics Hub');
     }

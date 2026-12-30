@@ -15,10 +15,10 @@ class OperationsReportService
 
     public const HEADERS = [
         'transactions' => ['Transaction Date/Time (CT)', 'Location', 'Transaction ID', 'Type', 'Amount (USD)', 'Mattress Units', 'TPN', 'Terminal ID', 'Load ID'],
-        'loads' => ['Location', 'Load ID', 'Status', 'Started (CT)', 'Swapped (CT)', 'Driver', 'Route Type', 'POS Units', 'Adjustment Units', 'Operational Units', 'Warehouse Actual', 'Variance', 'Confirmed (CT)', 'Time to Swap', 'Trailer ID'],
+        'loads' => ['Location', 'Load ID', 'Status', 'Started (CT)', 'Swapped (CT)', 'Driver', 'Route Type', 'POS Units', 'Adjustment Units', 'Operational Units', 'Warehouse Actual', 'Variance', 'Confirmed (CT)', 'Time to Swap', 'Trailer ID', 'Tracking Mode', 'Forecast at Swap', 'Actual Minus Forecast'],
         'collection' => ['Period', 'Location', 'POS Units', 'Manual Adjustment Units', 'Operational Units'],
         'adjustments' => ['Date/Time (CT)', 'Location', 'Load ID', 'Unit Adjustment', 'Reason', 'Admin'],
-        'warehouse' => ['Location', 'Load ID', 'Status', 'Started (CT)', 'Swapped (CT)', 'Estimated Units', 'Actual Count', 'Variance', 'Confirmed (CT)', 'Trailer ID'],
+        'warehouse' => ['Location', 'Load ID', 'Status', 'Started (CT)', 'Swapped (CT)', 'Estimated Units', 'Actual Count', 'Variance', 'Confirmed (CT)', 'Trailer ID', 'Tracking Mode', 'Forecast at Swap', 'Actual Minus Forecast'],
     ];
 
     /** @return array{0: ?CarbonImmutable, 1: ?CarbonImmutable} */
@@ -46,7 +46,7 @@ class OperationsReportService
                 ->join('locations as l', 'l.id', '=', 'n.location_id')
                 ->leftJoin('dejavoo_terminals as t', 't.id', '=', 'n.dejavoo_terminal_id')
                 ->select('n.id', 'n.occurred_at', 'l.name as location_name', 'n.external_transaction_id', 'n.transaction_type', 'n.business_amount', 'n.unit_delta', 't.tpn', 't.term_id', 'n.trailer_load_id'),
-            'loads', 'warehouse' => TrailerLoad::query()->withUnitTotals()->with(['location:id,name,route_type', 'committedDriver:id,name', 'swappedBy:id,name']),
+            'loads', 'warehouse' => TrailerLoad::query()->withUnitTotals()->with(['location:id,name,route_type,tracking_mode', 'committedDriver:id,name', 'swappedBy:id,name']),
             'adjustments' => DB::table('trailer_load_adjustments as a')
                 ->join('trailer_loads as load', 'load.id', '=', 'a.trailer_load_id')
                 ->join('locations as l', 'l.id', '=', 'load.location_id')
@@ -174,14 +174,14 @@ class OperationsReportService
             return [$this->local($record->created_at), $record->location_name, (string) $record->trailer_load_id, bcadd((string) $record->unit_delta, '0', 8), $record->reason, $record->admin_name];
         }
         if ($type === 'warehouse') {
-            return [$record->location->name, (string) $record->id, $record->status->value, $this->local($record->started_at), $this->local($record->swapped_at), $record->operationalUnits(), (string) ($record->warehouse_actual_count ?? ''), (string) ($record->warehouseVariance() ?? ''), $this->local($record->warehouse_confirmed_at), $record->trailer_id ?? ''];
+            return [$record->location->name, (string) $record->id, $record->status->value, $this->local($record->started_at), $this->local($record->swapped_at), $record->operationalUnits(), (string) ($record->warehouse_actual_count ?? ''), (string) ($record->warehouseVariance() ?? ''), $this->local($record->warehouse_confirmed_at), $record->trailer_id ?? '', $record->location->tracking_mode->value, $record->forecast_snapshot['estimated_units'] ?? '', $record->forecastVariance() ?? ''];
         }
         $driver = $record->swappedBy ?? $record->committedDriver;
 
         $minutes = $record->swapped_at === null ? null : (int) $record->started_at->diffInMinutes($record->swapped_at);
         $elapsed = $minutes === null ? '' : sprintf('%d days %d hours %d minutes', intdiv($minutes, 1440), intdiv($minutes % 1440, 60), $minutes % 60);
 
-        return [$record->location->name, (string) $record->id, $record->status->value, $this->local($record->started_at), $this->local($record->swapped_at), $driver?->name ?? '', $record->location->route_type->value, $record->calculatedUnits(), $record->manualAdjustmentUnits(), $record->operationalUnits(), (string) ($record->warehouse_actual_count ?? ''), (string) ($record->warehouseVariance() ?? ''), $this->local($record->warehouse_confirmed_at), $elapsed, $record->trailer_id ?? ''];
+        return [$record->location->name, (string) $record->id, $record->status->value, $this->local($record->started_at), $this->local($record->swapped_at), $driver?->name ?? '', $record->location->route_type->value, $record->calculatedUnits(), $record->manualAdjustmentUnits(), $record->operationalUnits(), (string) ($record->warehouse_actual_count ?? ''), (string) ($record->warehouseVariance() ?? ''), $this->local($record->warehouse_confirmed_at), $elapsed, $record->trailer_id ?? '', $record->location->tracking_mode->value, $record->forecast_snapshot['estimated_units'] ?? '', $record->forecastVariance() ?? ''];
     }
 
     public function local(mixed $value): string

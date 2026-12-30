@@ -11,6 +11,7 @@ export interface AdminDashboardSummary {
 export interface AdminDashboardLocation {
   id: number;
   name: string;
+  tracking_mode: "live" | "forecast";
   route_type: "open" | "dedicated";
   haul_threshold: string;
   dedicated_driver: DriverOption | null;

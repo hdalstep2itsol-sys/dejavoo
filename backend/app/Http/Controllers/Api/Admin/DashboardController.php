@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\LocationRouteType;
-use App\Enums\LocationTrackingMode;
 use App\Enums\TrailerLoadStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\LoadHistoryRequest;
@@ -22,7 +21,6 @@ class DashboardController extends Controller
     ): JsonResponse {
         $locations = Location::query()
             ->where('is_active', true)
-            ->where('tracking_mode', LocationTrackingMode::Live->value)
             ->with('dedicatedDriver:id,name,email,is_active')
             ->orderBy('name')
             ->get();
@@ -57,6 +55,7 @@ class DashboardController extends Controller
                         'id' => $location->id,
                         'name' => $location->name,
                         'route_type' => $location->route_type->value,
+                        'tracking_mode' => $location->tracking_mode->value,
                         'haul_threshold' => $location->haul_threshold,
                         'dedicated_driver' => $location->dedicatedDriver
                             ? [
@@ -135,7 +134,7 @@ class DashboardController extends Controller
         return TrailerLoad::query()
             ->withUnitTotals()
             ->with([
-                'location:id,name,haul_threshold,route_type,dedicated_driver_id,is_active',
+                'location:id,name,haul_threshold,route_type,dedicated_driver_id,is_active,tracking_mode',
                 'location.dedicatedDriver:id,name,email,is_active',
                 'createdBy:id,name,email,is_active',
                 'committedDriver:id,name,email,is_active',
