@@ -99,7 +99,7 @@ An Owner/Admin initializes each location's active trailer with its actual start 
 
 ### Historical Forecast Locations
 
-East Center, Harding, and Omohundro use imported `forecast_observations` instead of POS transactions. Forecast counts, ranges, readiness dates, and 60/70 alerts are estimates, never confirmed mattress counts. The scheduler evaluates active forecast loads every 15 minutes; dashboard data refreshes every minute. Swapping stores the estimate at swap time while a replacement load starts at zero; warehouse staff still record the separate physical count. The estimate requires at least 12 valid collection intervals spanning 90 days. Date-only observations use `FORECAST_TIMEZONE` (default `America/Chicago`). Run `docker compose exec -T backend php artisan forecast:backtest` for a read-only rolling historical check. The scheduler runs as the `scheduler` Compose service and needs the existing queue worker for email delivery.
+East Center, Harding, and Omohundro use imported `forecast_observations` instead of POS transactions. Forecast counts, ranges, readiness dates, and 60/70 alerts are estimates, never confirmed mattress counts. The scheduler evaluates active forecast loads every 15 minutes; dashboard data refreshes every minute. Swapping stores the estimate at swap time while a replacement load starts at zero; warehouse staff still record the separate physical count. Confirmed Forecast loads automatically contribute their physical count divided by their actual start-to-swap duration to later forecasts; estimates never become training data. The completed load is the learning record, so a corrected warehouse count is reflected without a duplicate observation and the original swap snapshot remains unchanged. At least 12 valid collection intervals over 90 days, or at least three confirmed loads, are required before an estimate is shown. Admin Reports → Forecast Performance compares saved predictions with confirmations and shows MAE/WAPE only where both exist; WAPE is unavailable when confirmed totals are zero. Date-only observations use `FORECAST_TIMEZONE` (default `America/Chicago`). Run `docker compose exec -T backend php artisan forecast:backtest` for a read-only rolling historical check. The scheduler runs as the `scheduler` Compose service and needs the existing queue worker for email delivery.
 
 ### User Roles
 
@@ -286,8 +286,8 @@ The application is deployed and undergoing ongoing UI improvements, testing, and
 
 Phase 2A stores historical `INCOMING` observations separately in `forecast_observations`.
 Existing locations remain Live; East Center, Harding, and Omohundro are Forecast
-locations with a 70-unit target. Forecast locations do not receive POS terminals,
-payment transactions, or operational trailer loads. Their `unit_price` is `0.00`
+locations with a 70-unit target. Forecast locations do not receive POS terminals
+or payment transactions; they do use the normal driver, swap, and warehouse load workflow. Their `unit_price` is `0.00`
 because the existing location schema requires a decimal price; it is not a POS price.
 
 After applying the additive migration, import a local copy of the source workbook:
@@ -301,7 +301,7 @@ The command reads only the `INCOMING` sheet. It is repeatable: source sheet/row
 identity prevents duplicate imports, and changed source rows are flagged for review.
 Rows with uncertain location, date, time, or quantity are retained with a
 `review_reason`; a missing time remains null. The workbook itself is not committed.
-No forecast estimate is calculated in Phase 2A.
+The importer itself does not calculate forecasts. Keep the workbook outside Git and make it available inside the backend container when importing on the server.
 
 Historical transaction times, mattress counts, trailer cycles, and warehouse confirmations will help estimate when trailers are likely to reach collection readiness.
 

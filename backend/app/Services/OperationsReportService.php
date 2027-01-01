@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\LocationTrackingMode;
+use App\Enums\TrailerLoadStatus;
 use App\Models\TrailerLoad;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -19,6 +21,7 @@ class OperationsReportService
         'collection' => ['Period', 'Location', 'POS Units', 'Manual Adjustment Units', 'Operational Units'],
         'adjustments' => ['Date/Time (CT)', 'Location', 'Load ID', 'Unit Adjustment', 'Reason', 'Admin'],
         'warehouse' => ['Location', 'Load ID', 'Status', 'Started (CT)', 'Swapped (CT)', 'Estimated Units', 'Actual Count', 'Variance', 'Confirmed (CT)', 'Trailer ID', 'Tracking Mode', 'Forecast at Swap', 'Actual Minus Forecast'],
+        'forecast_performance' => ['Location', 'Load ID', 'Trailer ID', 'Swapped (CT)', 'Predicted at Swap (estimated)', 'Warehouse Count (confirmed)', 'Actual Minus Predicted', 'Absolute Error', 'Location MAE', 'Location WAPE', 'Last Learning Update (CT)'],
     ];
 
     /** @return array{0: ?CarbonImmutable, 1: ?CarbonImmutable} */
@@ -47,6 +50,9 @@ class OperationsReportService
                 ->leftJoin('dejavoo_terminals as t', 't.id', '=', 'n.dejavoo_terminal_id')
                 ->select('n.id', 'n.occurred_at', 'l.name as location_name', 'n.external_transaction_id', 'n.transaction_type', 'n.business_amount', 'n.unit_delta', 't.tpn', 't.term_id', 'n.trailer_load_id'),
             'loads', 'warehouse' => TrailerLoad::query()->withUnitTotals()->with(['location:id,name,route_type,tracking_mode', 'committedDriver:id,name', 'swappedBy:id,name']),
+            'forecast_performance' => TrailerLoad::query()->with('location:id,name,tracking_mode')
+                ->whereHas('location', fn (EloquentBuilder $location) => $location->where('tracking_mode', LocationTrackingMode::Forecast))
+                ->where('status', TrailerLoadStatus::Completed)->whereNotNull('warehouse_actual_count'),
             'adjustments' => DB::table('trailer_load_adjustments as a')
                 ->join('trailer_loads as load', 'load.id', '=', 'a.trailer_load_id')
                 ->join('locations as l', 'l.id', '=', 'load.location_id')
@@ -59,6 +65,7 @@ class OperationsReportService
             'transactions', 'collection' => 'n.occurred_at',
             'adjustments' => 'a.created_at',
             'warehouse' => 'COALESCE(warehouse_confirmed_at, swapped_at)',
+            'forecast_performance' => 'warehouse_confirmed_at',
             default => 'started_at',
         };
         if ($start) {
@@ -187,5 +194,53 @@ class OperationsReportService
     public function local(mixed $value): string
     {
         return $value === null ? '' : CarbonImmutable::parse($value, 'UTC')->setTimezone(self::TIMEZONE)->format('Y-m-d H:i:s T');
+    }
+
+    /** @return array<int, array{samples:int,mae:?string,wape:?string,last_learning_at:string}> */
+    public function forecastMetrics(array $filters): array
+    {
+        $metrics = [];
+        foreach ($this->query($filters)->cursor() as $load) {
+            $id = $load->location_id;
+            $metrics[$id] ??= ['samples' => 0, 'absolute_error_sum' => 0.0, 'actual_sum' => 0.0, 'mae' => null, 'wape' => null, 'last_learning_at' => ''];
+            $metrics[$id]['last_learning_at'] = max($metrics[$id]['last_learning_at'], $this->local($load->updated_at));
+            if (($load->forecast_snapshot['status'] ?? null) !== 'estimated' || ! is_numeric($load->forecast_snapshot['estimated_units'] ?? null)) {
+                continue;
+            }
+            $error = abs((float) $load->warehouse_actual_count - (float) $load->forecast_snapshot['estimated_units']);
+            $metrics[$id]['samples']++;
+            $metrics[$id]['absolute_error_sum'] += $error;
+            $metrics[$id]['actual_sum'] += (float) $load->warehouse_actual_count;
+        }
+        foreach ($metrics as &$metric) {
+            if ($metric['samples'] > 0) {
+                $metric['mae'] = number_format($metric['absolute_error_sum'] / $metric['samples'], 2, '.', '');
+                $metric['wape'] = $metric['actual_sum'] > 0
+                    ? number_format($metric['absolute_error_sum'] / $metric['actual_sum'] * 100, 2, '.', '').'%'
+                    : null;
+            }
+            unset($metric['absolute_error_sum'], $metric['actual_sum']);
+        }
+        unset($metric);
+
+        return $metrics;
+    }
+
+    /** @param array<int, array{samples:int,mae:?string,wape:?string,last_learning_at:string}> $metrics
+     * @return list<string>
+     */
+    public function forecastRow(TrailerLoad $load, array $metrics): array
+    {
+        $predicted = ($load->forecast_snapshot['status'] ?? null) === 'estimated'
+            ? (string) ($load->forecast_snapshot['estimated_units'] ?? '') : '';
+        $difference = $predicted !== '' ? bcsub((string) $load->warehouse_actual_count, $predicted, 2) : '';
+        $metric = $metrics[$load->location_id] ?? null;
+
+        $absoluteError = $difference === '' ? '' : (bccomp($difference, '0', 2) < 0 ? bcsub('0', $difference, 2) : $difference);
+
+        return [$load->location->name, (string) $load->id, $load->trailer_id ?? '', $this->local($load->swapped_at),
+            $predicted, (string) $load->warehouse_actual_count, $difference,
+            $absoluteError, $metric['mae'] ?? '', $metric['wape'] ?? '',
+            $metric['last_learning_at'] ?? ''];
     }
 }

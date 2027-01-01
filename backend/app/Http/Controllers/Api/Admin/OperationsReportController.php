@@ -27,7 +27,9 @@ class OperationsReportController extends Controller
             $ids = [];
         } else {
             $result = $reports->query($filters)->paginate(25);
-            $rows = $result->getCollection()->map(fn ($record) => $reports->row($type, $record))->all();
+            $forecastMetrics = $type === 'forecast_performance' ? $reports->forecastMetrics($filters) : [];
+            $rows = $result->getCollection()->map(fn ($record) => $type === 'forecast_performance'
+                ? $reports->forecastRow($record, $forecastMetrics) : $reports->row($type, $record))->all();
             $ids = $result->getCollection()->pluck('id')->all();
             $page = $result->currentPage();
             $total = $result->total();
@@ -48,7 +50,7 @@ class OperationsReportController extends Controller
     {
         $filters = $request->validated();
         $type = $filters['report_type'];
-        $titles = ['transactions' => 'Transactions', 'loads' => 'Trailer Loads', 'collection' => 'Mattress Collection', 'adjustments' => 'Manual Adjustments', 'warehouse' => 'Warehouse Counts'];
+        $titles = ['transactions' => 'Transactions', 'loads' => 'Trailer Loads', 'collection' => 'Mattress Collection', 'adjustments' => 'Manual Adjustments', 'warehouse' => 'Warehouse Counts', 'forecast_performance' => 'Forecast Performance'];
         $location = empty($filters['location_id']) ? 'All locations' : Location::query()->findOrFail($filters['location_id'])->name;
         [$start, $end] = $reports->bounds($filters);
         $context = [
@@ -89,8 +91,11 @@ class OperationsReportController extends Controller
     /** @return \Generator<list<string>> */
     private function exportRows(array $filters, OperationsReportService $reports): \Generator
     {
+        $metrics = $filters['report_type'] === 'forecast_performance' ? $reports->forecastMetrics($filters) : [];
         foreach ($reports->query($filters)->lazy(200) as $record) {
-            yield $reports->row($filters['report_type'], $record);
+            yield $filters['report_type'] === 'forecast_performance'
+                ? $reports->forecastRow($record, $metrics)
+                : $reports->row($filters['report_type'], $record);
         }
     }
 

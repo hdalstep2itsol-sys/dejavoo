@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Jobs\SendTrailerLoadMilestoneNotification;
 use App\Models\ForecastObservation;
 use App\Models\Location;
+use App\Models\TrailerLoad;
 use App\Models\TrailerLoadMilestoneNotification;
 use App\Models\User;
 use App\Services\ForecastEngine;
@@ -133,9 +134,9 @@ class ForecastEngineTest extends TestCase
         $this->seedHistory($location);
         $load = app(TrailerLoadService::class)->initialize($location, User::query()->first(), $asOf->subDays(72)->toIso8601String());
         $projection = app(ForecastEngine::class)->forLoad($load);
-        $service = app(OperationalNotificationService::class);
-        $service->notifyForecastThresholds($load, $projection);
-        $service->notifyForecastThresholds($load, $projection);
+        $this->assertSame('estimated', $projection['status']);
+        $this->artisan('forecast:refresh')->assertSuccessful();
+        $this->artisan('forecast:refresh')->assertSuccessful();
 
         $this->assertSame(4, TrailerLoadMilestoneNotification::query()->where('trailer_load_id', $load->id)->count());
         $this->assertSame(0, TrailerLoadMilestoneNotification::query()->whereHas('recipient', fn ($query) => $query->where('is_active', false))->count());
@@ -166,6 +167,131 @@ class ForecastEngineTest extends TestCase
 
         $this->assertDatabaseCount('trailer_load_milestone_notifications', 0);
         Queue::assertNotPushed(SendTrailerLoadMilestoneNotification::class);
+    }
+
+    public function test_confirmed_physical_counts_update_future_forecasts_without_training_on_snapshots_or_duplicates(): void
+    {
+        $now = CarbonImmutable::parse('2026-07-01T12:00:00Z');
+        $this->travelTo($now);
+        $owner = User::factory()->create(['role' => UserRole::OwnerAdmin]);
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $warehouse = User::factory()->create(['role' => UserRole::WarehouseStaff]);
+        $location = $this->location();
+        $this->seedHistory($location);
+        $load = app(TrailerLoadService::class)->initialize($location, $owner, $now->subDays(30)->toIso8601String());
+        $this->actingAs($driver)->postJson("/api/driver/trailer-loads/{$load->id}/claim")->assertOk();
+        $swap = app(TrailerSwapService::class)->swap($load, $driver, 'TR-LEARN-1');
+        $newLoad = $swap['replacement_load'];
+
+        $before = app(ForecastEngine::class)->forLoad($newLoad, $now->addDays(30));
+        $this->assertSame(0, $before['confirmed_load_samples']);
+        $this->assertSame('30.00', $before['estimated_units']);
+
+        $completed = app(WarehouseConfirmationService::class)->confirm($load, $warehouse, 28, 'Verified physical count');
+        $historicalCutoff = app(ForecastEngine::class)->forLoad($newLoad, $now->subDay());
+        $this->assertSame(0, $historicalCutoff['confirmed_load_samples']);
+        $after = app(ForecastEngine::class)->forLoad($newLoad, $now->addDays(30));
+        $this->assertSame(1, $after['confirmed_load_samples']);
+        $this->assertSame('29.40', $after['estimated_units']);
+        $this->assertSame('30.00', $completed->forecast_snapshot['estimated_units']);
+        $this->assertSame('0.00000000', $completed->operationalUnits());
+        $this->assertDatabaseCount('normalized_transactions', 0);
+
+        $this->actingAs($warehouse)->postJson("/api/warehouse/trailer-loads/{$load->id}/confirm", [
+            'warehouse_actual_count' => 28,
+        ])->assertUnprocessable();
+        $this->assertSame(1, app(ForecastEngine::class)->forLoad($newLoad, $now->addDays(30))['confirmed_load_samples']);
+
+        // Any authorized correction to the canonical load count is read on the next forecast;
+        // there is no copied learning row to become stale or duplicate.
+        $completed->update(['warehouse_actual_count' => 56]);
+        $corrected = app(ForecastEngine::class)->forLoad($newLoad, $now->addDays(30));
+        $this->assertSame(1, $corrected['confirmed_load_samples']);
+        $this->assertSame('37.80', $corrected['estimated_units']);
+        $this->assertSame('30.00', $completed->refresh()->forecast_snapshot['estimated_units']);
+    }
+
+    public function test_forecast_performance_reports_are_filtered_and_export_confirmed_values(): void
+    {
+        $now = CarbonImmutable::parse('2026-07-01T12:00:00Z');
+        $this->travelTo($now);
+        $owner = User::factory()->create(['role' => UserRole::OwnerAdmin]);
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $warehouse = User::factory()->create(['role' => UserRole::WarehouseStaff]);
+        $location = $this->location();
+        $this->seedHistory($location);
+        $load = app(TrailerLoadService::class)->initialize($location, $owner, $now->subDays(30)->toIso8601String());
+        $this->actingAs($driver)->postJson("/api/driver/trailer-loads/{$load->id}/claim")->assertOk();
+        app(TrailerSwapService::class)->swap($load, $driver, 'TR-REPORT-1');
+        app(WarehouseConfirmationService::class)->confirm($load, $warehouse, 28, null);
+
+        $url = '/api/admin/operations-reports?report_type=forecast_performance&period=all';
+        $this->actingAs($owner)->getJson($url)->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.0', 'East Center')
+            ->assertJsonPath('data.0.4', '30.00')
+            ->assertJsonPath('data.0.5', '28')
+            ->assertJsonPath('data.0.6', '-2.00')
+            ->assertJsonPath('data.0.7', '2.00')
+            ->assertJsonPath('data.0.8', '2.00')
+            ->assertJsonPath('data.0.9', '7.14%');
+        $this->getJson($url.'&location_id='.$location->id.'&period=custom&start_date=2026-07-02&end_date=2026-07-03')
+            ->assertOk()->assertJsonPath('meta.total', 0);
+        $csv = $this->get('/api/admin/operations-reports/export/csv?report_type=forecast_performance&period=all');
+        $csv->assertOk();
+        $this->assertStringContainsString('TR-REPORT-1', $csv->streamedContent());
+        $this->get('/api/admin/operations-reports/export/xlsx?report_type=forecast_performance&period=all')->assertOk();
+        $load->refresh()->update(['warehouse_actual_count' => 0]);
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.0.4', '30.00')
+            ->assertJsonPath('data.0.5', '0')
+            ->assertJsonPath('data.0.9', '');
+        TrailerLoad::query()->create([
+            'location_id' => $location->id,
+            'status' => 'completed',
+            'started_at' => $now->subDays(60),
+            'swapped_at' => $now->subDays(30),
+            'warehouse_confirmed_at' => $now,
+            'warehouse_actual_count' => 50,
+            'created_by_user_id' => $owner->id,
+            'trailer_id' => 'TR-REPORT-2',
+            'forecast_snapshot' => ['status' => 'estimated', 'estimated_units' => '40.00'],
+        ]);
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.8', '20.00')
+            ->assertJsonPath('data.0.9', '80.00%');
+        $this->actingAs($driver)->getJson($url)->assertForbidden();
+    }
+
+    public function test_forecast_alert_claim_swap_confirmation_and_learning_form_one_workflow(): void
+    {
+        Queue::fake();
+        $now = CarbonImmutable::parse('2026-07-01T12:00:00Z');
+        $this->travelTo($now);
+        $owner = User::factory()->create(['role' => UserRole::OwnerAdmin]);
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $warehouse = User::factory()->create(['role' => UserRole::WarehouseStaff]);
+        $location = $this->location();
+        $this->seedHistory($location);
+        $load = app(TrailerLoadService::class)->initialize($location, $owner, $now->subDays(72)->toIso8601String());
+
+        $this->artisan('forecast:refresh')->assertSuccessful();
+        $this->artisan('forecast:refresh')->assertSuccessful();
+        $this->assertSame(1, TrailerLoadMilestoneNotification::query()
+            ->where('trailer_load_id', $load->id)->where('milestone', 'forecast_ready')
+            ->where('recipient_user_id', $owner->id)->count());
+
+        $this->actingAs($driver)->postJson("/api/driver/trailer-loads/{$load->id}/claim")->assertOk();
+        $swap = app(TrailerSwapService::class)->swap($load, $driver, 'TR-E2E-1');
+        $this->assertSame('72.00', $swap['swapped_load']->forecast_snapshot['estimated_units']);
+        $this->assertSame('TR-E2E-1', $swap['swapped_load']->trailer_id);
+        $this->assertSame('0.00000000', $swap['replacement_load']->operationalUnits());
+
+        app(WarehouseConfirmationService::class)->confirm($load, $warehouse, 50, null);
+        $future = app(ForecastEngine::class)->forLoad($swap['replacement_load'], $now->addDays(30));
+        $this->assertSame(1, $future['confirmed_load_samples']);
+        $this->assertSame('27.25', $future['estimated_units']);
+        $this->assertDatabaseCount('normalized_transactions', 0);
     }
 
     private function location(): Location

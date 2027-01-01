@@ -15,7 +15,7 @@ class OperationsReportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'report_type' => ['required', Rule::in(['transactions', 'loads', 'collection', 'adjustments', 'warehouse'])],
+            'report_type' => ['required', Rule::in(['transactions', 'loads', 'collection', 'adjustments', 'warehouse', 'forecast_performance'])],
             'period' => ['required', Rule::in(['week', 'month', 'year', 'specific_month', 'custom', 'all'])],
             'month' => ['required_if:period,specific_month', 'nullable', 'date_format:Y-m'],
             'start_date' => ['required_if:period,custom', 'nullable', 'date_format:Y-m-d'],

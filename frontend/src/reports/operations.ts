@@ -1,6 +1,6 @@
 import { API_URL, ApiError, apiRequest } from "@/lib/api";
 
-export type OperationsReportType = "transactions" | "loads" | "collection" | "adjustments" | "warehouse";
+export type OperationsReportType = "transactions" | "loads" | "collection" | "adjustments" | "warehouse" | "forecast_performance";
 export type ReportPeriod = "week" | "month" | "year" | "specific_month" | "custom" | "all";
 
 export interface OperationsFilters {
