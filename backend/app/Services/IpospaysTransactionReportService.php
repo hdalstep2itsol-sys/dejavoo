@@ -49,7 +49,7 @@ class IpospaysTransactionReportService
 
         $rows = DB::query()->fromSub($events->unionAll($attempts), 'r');
         if (! empty($filters['location_id'])) {
-            $rows->where('r.location_id', $filters['location_id']);
+            $rows->where('r.location_id', (int) $filters['location_id']);
         }
         if (! empty($filters['terminal'])) {
             $rows->where(fn (Builder $q) => $q->where('r.tpn', $filters['terminal'])->orWhere('r.term_id', $filters['terminal']));
