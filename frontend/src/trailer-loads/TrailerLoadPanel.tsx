@@ -18,6 +18,7 @@ import { LoadTransactions } from "@/transactions/LoadTransactions";
 import { ManualAdjustments } from "@/adjustments/ManualAdjustments";
 import { trailerStatusForUnits, trailerVisualProgress } from "@/dashboards/trailerStatus";
 import { displayLoadUnits, ForecastAwareBadge, ForecastAwareProgress, ForecastLoadSummary } from "@/dashboards/ForecastLoadSummary";
+import { formatForecastCount } from "@/dashboards/forecastPresentation";
 
 const statusLabels: Record<TrailerLoadStatus, string> = {
   active: "Active",
@@ -214,7 +215,7 @@ export function TrailerLoadPanel({
       ) : currentLoad ? (
         <div>
           <div className="mt-5 rounded-2xl border border-[#DDE5DF] bg-[#F8FAF8] p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-[#6B756F]">{location.tracking_mode === "forecast" ? "Forecast estimate" : "Actual operational count"} · Load #{currentLoad.id}</p><p className="mt-2 text-4xl font-semibold tracking-tight text-[#202923]">{currentUnits === null ? "Unavailable" : displayUnits(currentUnits)} <span className="text-base font-medium text-[#6B756F]">mattresses</span></p></div><ForecastAwareBadge load={currentLoad} /></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-[#6B756F]">{location.tracking_mode === "forecast" ? "Forecast estimate" : "Actual operational count"} · Load #{currentLoad.id}</p><p className="mt-2 text-4xl font-semibold tracking-tight text-[#202923]">{currentUnits === null ? "Unavailable" : location.tracking_mode === "forecast" ? formatForecastCount(currentUnits) : displayUnits(currentUnits)} <span className="text-base font-medium text-[#6B756F]">mattresses</span></p></div><ForecastAwareBadge load={currentLoad} /></div>
             <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-[#E8F0E9]"><div className={`h-full rounded-full ${readinessStyle?.bar}`} style={{ width: `${currentUnits === null ? 0 : trailerVisualProgress(currentUnits)}%` }} /></div>
             <div className="mt-3"><ForecastLoadSummary load={currentLoad} /></div>
             <div className="mt-2 flex justify-between text-xs text-[#6B756F]"><span>Started {formatDateTime(currentLoad.started_at)}</span><span>70 ready · {displayUnits(location.haul_threshold)} configured haul threshold</span></div>
@@ -228,7 +229,7 @@ export function TrailerLoadPanel({
             label="Manual adjustments"
             value={displayUnits(currentLoad.manual_adjustment_units)}
           />}
-          <LoadDetail label={location.tracking_mode === "forecast" ? "Forecast units" : "Operational units"} value={currentUnits === null ? "Insufficient history" : displayUnits(currentUnits)} />
+          <LoadDetail label={location.tracking_mode === "forecast" ? "Forecast units" : "Operational units"} value={currentUnits === null ? "Insufficient history" : location.tracking_mode === "forecast" ? formatForecastCount(currentUnits) : displayUnits(currentUnits)} />
           <LoadDetail label="Threshold" value={location.haul_threshold} />
           <div>
             <dt className="text-sm text-slate-400">Readiness</dt>
@@ -400,7 +401,7 @@ export function TrailerLoadPanel({
                     <td className="px-3 py-3">{formatDateTime(loadCycle.started_at)}</td>
                     <td className="px-3 py-3">{location.tracking_mode === "forecast" ? "Not applicable" : displayUnits(loadCycle.calculated_units)}</td>
                     <td className="px-3 py-3">{location.tracking_mode === "forecast" ? "Not applicable" : displayUnits(loadCycle.manual_adjustment_units)}</td>
-                    <td className="px-3 py-3">{location.tracking_mode === "forecast" ? loadCycle.forecast?.estimated_units ? `Forecast ${displayUnits(loadCycle.forecast.estimated_units)}` : "Forecast unavailable" : displayUnits(loadCycle.operational_units)}</td>
+                    <td className="px-3 py-3">{location.tracking_mode === "forecast" ? loadCycle.forecast?.estimated_units ? `Forecast ${formatForecastCount(loadCycle.forecast.estimated_units)}` : "Forecast unavailable" : displayUnits(loadCycle.operational_units)}</td>
                     <td className="px-3 py-3">
                       {loadCycle.swapped_at ? formatDateTime(loadCycle.swapped_at) : "Not available"}
                     </td>
